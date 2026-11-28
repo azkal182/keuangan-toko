@@ -420,7 +420,7 @@ function SaleForm({
             max={today}
             aria-invalid={!!error?.fields.effective_date}
             onChange={(e) => setDate(e.target.value)}
-            className="text-xs"
+            className="h-8 text-xs font-mono"
           />
         </div>
 

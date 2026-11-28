@@ -107,15 +107,16 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
                 cursors: [],
               });
             }}
-            className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto"
+            className="flex flex-wrap items-center gap-2"
           >
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 text-xs w-full sm:w-auto">
-              <Input name="from" type="date" aria-label="Dari tanggal" className="h-8 text-xs w-full sm:w-32" />
-              <span className="text-slate-400 text-center">s/d</span>
-              <Input name="to" type="date" aria-label="Sampai tanggal" className="h-8 text-xs w-full sm:w-32" />
+            <div className="flex items-center gap-1.5 text-xs">
+              <Calendar className="h-3.5 w-3.5 text-slate-400" />
+              <Input name="from" type="date" aria-label="Dari tanggal" className="h-8 text-xs w-32 font-mono" />
+              <span className="text-slate-400">s/d</span>
+              <Input name="to" type="date" aria-label="Sampai tanggal" className="h-8 text-xs w-32 font-mono" />
             </div>
             <div className="flex items-center gap-2">
-              <Button type="submit" variant="secondary" size="sm" className="h-8 text-xs gap-1 flex-1 sm:flex-initial">
+              <Button type="submit" variant="secondary" size="sm" className="h-8 text-xs gap-1">
                 <Filter className="h-3 w-3" />
                 <span>Filter</span>
               </Button>
@@ -124,7 +125,7 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
                 variant="outline"
                 size="sm"
                 onClick={() => setQuery({ cursors: [] })}
-                className="h-8 text-xs gap-1 flex-1 sm:flex-initial"
+                className="h-8 text-xs gap-1"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>Reset</span>
@@ -138,7 +139,7 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
               disabled={isExporting}
               onClick={handleExportPdf}
               title="Cetak atau unduh dokumen rincian tagihan piutang belum lunas dalam format PDF"
-              className="h-8 text-xs gap-1.5 border-emerald-600/30 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900 font-medium w-full sm:w-auto"
+              className="h-8 text-xs gap-1.5 border-emerald-600/30 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900 font-medium"
             >
               {isExporting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-700" />

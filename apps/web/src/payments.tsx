@@ -291,7 +291,7 @@ function PaymentForm({
                 max={todayJakarta()}
                 defaultValue=""
                 required
-                className="text-xs"
+                className="h-8 text-xs font-mono"
               />
             </div>
 

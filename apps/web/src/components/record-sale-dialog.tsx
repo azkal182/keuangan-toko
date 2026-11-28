@@ -197,7 +197,7 @@ export function RecordSaleDialog({
             max={today}
             value={effectiveDate}
             onChange={(e) => setEffectiveDate(e.target.value)}
-            className="w-full sm:w-48 h-9 text-xs font-mono bg-white"
+            className="w-full sm:w-44 h-8 text-xs font-mono bg-white"
           />
         </div>
 

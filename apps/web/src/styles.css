@@ -111,13 +111,33 @@ body {
   white-space: nowrap;
 }
 
-/* iOS Safari zoom prevention: form inputs must have at least 16px font on mobile */
+/* iOS Safari text zoom prevention: only apply 16px to text inputs on mobile, never touch date or number pickers */
 @media screen and (max-width: 640px) {
-  input:not([type="checkbox"]):not([type="radio"]),
-  select,
+  input[type="text"],
+  input[type="password"],
+  input[type="email"],
+  input[type="search"],
   textarea {
     font-size: 16px !important;
   }
+}
+
+/* Consistent Date Picker Styling across browsers */
+input[type="date"] {
+  min-height: 2.25rem;
+  font-family: inherit;
+  color-scheme: light;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 0.15s ease-in-out;
+  padding: 2px;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
 }
 
 /* Dialog Styles */
