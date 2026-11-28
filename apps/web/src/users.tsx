@@ -59,8 +59,8 @@ export function UserManagementPage({ csrf, currentUserId }: { csrf: string; curr
     const role = String(data.get("role")) as UserRole;
     const is_active = data.get("is_active") === "on";
 
-    if (!editing && password.length < 15) {
-      setError(new ApiFailure("Kata sandi sementara harus minimal 15 karakter sesuai kebijakan keamanan sistem."));
+    if (!editing && password.length < 6) {
+      setError(new ApiFailure("Kata sandi sementara harus minimal 6 karakter sesuai kebijakan keamanan sistem."));
       return;
     }
 
@@ -97,8 +97,8 @@ export function UserManagementPage({ csrf, currentUserId }: { csrf: string; curr
     event.preventDefault();
     if (!resetting) return;
     const temporary_password = String(new FormData(event.currentTarget).get("temporary_password") ?? "");
-    if (temporary_password.length < 15) {
-      setError(new ApiFailure("Kata sandi sementara harus minimal 15 karakter."));
+    if (temporary_password.length < 6) {
+      setError(new ApiFailure("Kata sandi sementara harus minimal 6 karakter."));
       return;
     }
     setPending(true);
@@ -450,15 +450,15 @@ export function UserManagementPage({ csrf, currentUserId }: { csrf: string; curr
                 id="user-password"
                 name="password"
                 type="password"
-                minLength={15}
+                minLength={6}
                 required
                 maxLength={1024}
-                placeholder="Minimal 15 karakter…"
+                placeholder="Minimal 6 karakter…"
                 autoComplete="new-password"
                 className="text-xs"
               />
               <p className="text-[11px] text-slate-500">
-                Sesuai kebijakan keamanan, kata sandi minimal 15 karakter. Pengguna akan diminta mengubahnya saat masuk.
+                Sesuai kebijakan keamanan, kata sandi minimal 6 karakter. Pengguna akan diminta mengubahnya saat masuk.
               </p>
             </div>
           )}
@@ -526,13 +526,13 @@ export function UserManagementPage({ csrf, currentUserId }: { csrf: string; curr
               name="temporary_password"
               type="password"
               required
-              minLength={15}
+              minLength={6}
               maxLength={1024}
-              placeholder="Minimal 15 karakter…"
+              placeholder="Minimal 6 karakter…"
               autoComplete="new-password"
               className="text-xs"
             />
-            <p className="text-[11px] text-slate-500">Minimal 15 karakter.</p>
+            <p className="text-[11px] text-slate-500">Minimal 6 karakter.</p>
           </div>
 
           <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
@@ -595,7 +595,7 @@ export function ChangePasswordPage({ csrf, onChanged }: { csrf: string; onChange
   const [newPass, setNewPass] = useState("");
   const [confirmPass, setConfirmPass] = useState("");
 
-  const isLongEnough = newPass.length >= 15;
+  const isLongEnough = newPass.length >= 6;
   const isMatching = newPass.length > 0 && newPass === confirmPass;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -606,8 +606,8 @@ export function ChangePasswordPage({ csrf, onChanged }: { csrf: string; onChange
     const new_password = String(data.get("new_password") ?? "");
     const confirmation = String(data.get("confirmation") ?? "");
 
-    if (new_password.length < 15) {
-      setError(new ApiFailure("Kata sandi baru harus minimal 15 karakter."));
+    if (new_password.length < 6) {
+      setError(new ApiFailure("Kata sandi baru harus minimal 6 karakter."));
       return;
     }
     if (new_password !== confirmation) {
@@ -689,11 +689,11 @@ export function ChangePasswordPage({ csrf, onChanged }: { csrf: string; onChange
                 type="password"
                 autoComplete="new-password"
                 required
-                minLength={15}
+                minLength={6}
                 maxLength={1024}
                 value={newPass}
                 onChange={(e) => setNewPass(e.target.value)}
-                placeholder="Minimal 15 karakter…"
+                placeholder="Minimal 6 karakter…"
                 className="text-xs"
               />
             </div>
@@ -708,7 +708,7 @@ export function ChangePasswordPage({ csrf, onChanged }: { csrf: string; onChange
                 type="password"
                 autoComplete="new-password"
                 required
-                minLength={15}
+                minLength={6}
                 maxLength={1024}
                 value={confirmPass}
                 onChange={(e) => setConfirmPass(e.target.value)}
@@ -729,7 +729,7 @@ export function ChangePasswordPage({ csrf, onChanged }: { csrf: string; onChange
                   }`}
                 />
                 <span className={isLongEnough ? "text-emerald-900 font-medium" : "text-slate-500"}>
-                  Minimal 15 karakter {newPass.length > 0 ? `(${newPass.length}/15)` : ""}
+                  Minimal 6 karakter {newPass.length > 0 ? `(${newPass.length}/6)` : ""}
                 </span>
               </div>
               <div className="flex items-center gap-2">

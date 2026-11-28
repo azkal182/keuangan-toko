@@ -21,8 +21,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .next()
         .transpose()?
         .ok_or("Kata sandi belum diberikan")?;
-    if password.chars().count() < 15 || password.len() > 1024 {
-        return Err("Kata sandi Owner minimal 15 karakter dan maksimal 1024 byte".into());
+    if password.chars().count() < 6 || password.len() > 1024 {
+        return Err("Kata sandi Owner minimal 6 karakter dan maksimal 1024 byte".into());
     }
     let password_hash =
         toko_api::auth::hash_password(&password).map_err(|_| "Gagal membuat hash kata sandi")?;

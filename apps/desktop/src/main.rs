@@ -1139,8 +1139,8 @@ impl Desktop {
                 "operator".into(),
             ),
             (
-                "Kata Sandi Sementara (Wajib Minimal 15 Karakter)",
-                "sandisementara123".into(),
+                "Kata Sandi Sementara (Wajib Minimal 6 Karakter)",
+                "sandi123".into(),
             ),
         ];
         self.form_active = 0;
@@ -1185,8 +1185,8 @@ impl Desktop {
             return;
         }
         self.form_fields = vec![(
-            "Kata Sandi Sementara Baru (Wajib Minimal 15 Karakter)",
-            "resetpassword12345".into(),
+            "Kata Sandi Sementara Baru (Wajib Minimal 6 Karakter)",
+            "reset123".into(),
         )];
         self.form_active = 0;
         self.form_error.clear();
@@ -1506,7 +1506,7 @@ impl Desktop {
     pub fn open_change_password_modal(&mut self) {
         self.form_fields = vec![
             ("Kata Sandi Saat Ini", String::new()),
-            ("Kata Sandi Baru (Wajib Minimal 15 Karakter)", String::new()),
+            ("Kata Sandi Baru (Wajib Minimal 6 Karakter)", String::new()),
         ];
         self.form_active = 0;
         self.form_error.clear();
@@ -3091,7 +3091,7 @@ impl Desktop {
                         div()
                             .text_size(px(12.0))
                             .text_color(rgb(Theme::TEXT_SECONDARY))
-                            .child("Akun Anda menggunakan kata sandi sementara setelah pembuatan atau reset. Sesuai kebijakan keamanan, akses ke modul bisnis dikunci hingga Anda mengganti kata sandi (minimal 15 karakter)."),
+                            .child("Akun Anda menggunakan kata sandi sementara setelah pembuatan atau reset. Sesuai kebijakan keamanan, akses ke modul bisnis dikunci hingga Anda mengganti kata sandi (minimal 6 karakter)."),
                     )
                     .child(
                         Button::new("btn-force-change-pw").primary().label("Ganti kata sandi sekarang")

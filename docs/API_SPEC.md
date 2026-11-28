@@ -20,11 +20,11 @@
 | API-001 | `POST /api/v1/auth/login` | publik, rate-limited | `username`, `password`; set cookie sesi, response user, role, `must_change_password`, dan `csrf_token`. |
 | API-002 | `POST /api/v1/auth/logout` | login | revoke sesi; response `data: {"logged_out":true}`. |
 | API-003 | `GET /api/v1/auth/me` | login | user aktif, role, `must_change_password`, expiry sesi dan `csrf_token` untuk mutasi berikutnya. |
-| API-004 | `POST /api/v1/auth/password` | login | `current_password`, `new_password` (min. 15 karakter); verifikasi password kini dan revoke sesi lain, sesi aktif dipertahankan. |
+| API-004 | `POST /api/v1/auth/password` | login | `current_password`, `new_password` (min. 6 karakter); verifikasi password kini dan revoke sesi lain, sesi aktif dipertahankan. |
 | API-005 | `GET /api/v1/users` | `users:manage` | daftar akun (`id`, `username`, `role`, `is_active`, timestamp); tanpa hash password. |
-| API-006 | `POST /api/v1/users` | `users:manage` | `username`, `role`, `password` sementara (min. 15 karakter); akun harus mengganti kata sandi pada login pertama. |
+| API-006 | `POST /api/v1/users` | `users:manage` | `username`, `role`, `password` sementara (min. 6 karakter); akun harus mengganti kata sandi pada login pertama. |
 | API-007 | `PATCH /api/v1/users/{id}` | `users:manage` | ubah `username`, `role`, `is_active`; perubahan role/status revoke seluruh sesi terdampak. Tidak dapat mengubah role/nonaktifkan akun sendiri atau menonaktifkan Owner aktif terakhir. |
-| API-008 | `POST /api/v1/users/{id}/password-reset` | `users:manage` | `temporary_password` min. 15 karakter; Owner mereset akun lain, sesi target dicabut, dan penggantian diwajibkan sebelum mengakses fitur lain. |
+| API-008 | `POST /api/v1/users/{id}/password-reset` | `users:manage` | `temporary_password` min. 6 karakter; Owner mereset akun lain, sesi target dicabut, dan penggantian diwajibkan sebelum mengakses fitur lain. |
 | API-009 | `DELETE /api/v1/users/{id}` | `users:manage` | nonaktifkan akun (soft-delete), pertahankan histori/audit dan revoke sesi; akun sendiri dan Owner aktif terakhir dilindungi. |
 
 Setiap request mutasi browser menyertakan `X-CSRF-Token` yang cocok dengan token sesi; login menerbitkan token, `/auth/me` menyediakannya kembali. API menolak token hilang/tidak cocok dengan `403 CSRF_FAILED`.

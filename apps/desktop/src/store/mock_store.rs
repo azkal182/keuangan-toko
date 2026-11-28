@@ -6,7 +6,7 @@
 //! - BR-012 / FR-002: Tanggal masa depan ditolak; tanggal lampau diizinkan tanpa alasan.
 //! - FR-004: Saldo berjalan dihitung kronologis `(effective_date, source_order)` dari awal histori meskipun difilter tanggal.
 //! - FR-005: 5 bucket umur piutang (0-15, 16-30, 31-45, 46-60, >60) + unknown_date + future_date = total_open_idr.
-//! - FR-007: Reversal, Reallocation, Merge Customer, dan User Management khusus Owner; kata sandi minimal 15 karakter.
+//! - FR-007: Reversal, Reallocation, Merge Customer, dan User Management khusus Owner; kata sandi minimal 6 karakter.
 #![allow(
     clippy::collapsible_if,
     clippy::manual_is_multiple_of,
@@ -463,9 +463,9 @@ impl TokoStoreAdapter for MockDataAdapter {
         if u.password != old_pw {
             return Err(AppError("Kata sandi saat ini tidak sesuai.".into()));
         }
-        if new_pw.len() < 15 {
+        if new_pw.len() < 6 {
             return Err(AppError(
-                "Kata sandi baru wajib minimal 15 karakter sesuai kebijakan keamanan (API-004)."
+                "Kata sandi baru wajib minimal 6 karakter sesuai kebijakan keamanan (API-004)."
                     .into(),
             ));
         }
@@ -1539,9 +1539,9 @@ impl TokoStoreAdapter for MockDataAdapter {
         if username_clean.is_empty() {
             return Err(AppError("Nama pengguna (username) wajib diisi.".into()));
         }
-        if input.temporary_password.len() < 15 {
+        if input.temporary_password.len() < 6 {
             return Err(AppError(
-                "Kata sandi sementara wajib minimal 15 karakter sesuai kebijakan keamanan (API-006)."
+                "Kata sandi sementara wajib minimal 6 karakter sesuai kebijakan keamanan (API-006)."
                     .into(),
             ));
         }
@@ -1643,9 +1643,9 @@ impl TokoStoreAdapter for MockDataAdapter {
                 "Gunakan menu Ganti Kata Sandi untuk mengubah kata sandi akun Anda sendiri.".into(),
             ));
         }
-        if temporary_password.len() < 15 {
+        if temporary_password.len() < 6 {
             return Err(AppError(
-                "Kata sandi sementara wajib minimal 15 karakter sesuai kebijakan keamanan (API-008)."
+                "Kata sandi sementara wajib minimal 6 karakter sesuai kebijakan keamanan (API-008)."
                     .into(),
             ));
         }

@@ -64,10 +64,10 @@ fn validate_username(username: String, request: RequestId) -> Result<String, Fai
 }
 
 fn validate_password(password: &str, field: &str, request: RequestId) -> Result<(), Failure> {
-    if password.chars().count() < 15 || password.len() > 1024 {
+    if password.chars().count() < 6 || password.len() > 1024 {
         return Err(request.invalid(
             field,
-            "Kata sandi harus minimal 15 karakter dan maksimal 1024 byte",
+            "Kata sandi harus minimal 6 karakter dan maksimal 1024 byte",
         ));
     }
     Ok(())
