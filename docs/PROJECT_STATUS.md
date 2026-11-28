@@ -8,6 +8,7 @@
 
 - **Penyempurnaan Layout PDF & Rebranding Web "Piutang Reza Putra" (28 November 2026):**
   - Rebalancing lebar kolom tabel PDF: Kolom Uraian Transaksi dirapikan (125 pt) dan batas pemotongan teks disesuaikan (26 karakter) agar kolom Saldo Berjalan (Rp) memiliki ruang lega (130 pt) dan tidak terpotong di tepi kanan halaman.
+  - Perataan teks tabel PDF: Judul kolom pada baris header tabel (No, Tanggal, Uraian Transaksi, Qty, Harga Satuan, Debet, Kredit, Saldo Berjalan) kini berposisi rata tengah (*center-aligned*), sedangkan nilai data nominal angka dan baris total berposisi rata kanan (*right-aligned*).
   - Rebranding aplikasi: Nama resmi pada antarmuka Web (`index.html`, `app.tsx`, `app-shell.tsx`, `presentation.tsx`) dan header dokumen PDF diselaraskan menjadi **Piutang Reza Putra** mengikuti penamaan desktop.
   - Perbaikan query integrasi PostgreSQL: Explicit cast `::bigint` pada kalkulasi saldo terserap dan sisa tagihan untuk mencegah decode error pada driver PostgreSQL.
 

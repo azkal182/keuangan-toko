@@ -350,51 +350,64 @@ pub fn generate_customer_bill_pdf(bill: &CustomerBillData) -> Vec<u8> {
             th_height
         ));
 
-        // Teks header tabel
+        // Teks header tabel (Rata Tengah / Centered)
         stream.push_str("1.0 1.0 1.0 rg BT /F2 8.5 Tf\n");
         let th_y = *y + 6.0;
 
-        // No
-        stream.push_str(&format!("{:.2} {:.2} Td (No) Tj\n", col_x[0] + 4.0, th_y));
-        // Tanggal
+        // No (Center)
+        let no_th_x = (col_x[0] + col_x[1] - helvetica_text_width("No", 8.5, true)) / 2.0;
+        stream.push_str(&format!("{:.2} {:.2} Td (No) Tj\n", no_th_x, th_y));
+
+        // Tanggal (Center)
+        let tgl_th_x = (col_x[1] + col_x[2] - helvetica_text_width("Tanggal", 8.5, true)) / 2.0;
         stream.push_str(&format!(
             "1 0 0 1 {:.2} {:.2} Tm (Tanggal) Tj\n",
-            col_x[1] + 4.0,
-            th_y
+            tgl_th_x, th_y
         ));
-        // Uraian
+
+        // Uraian Transaksi (Center)
+        let uraian_th_x =
+            (col_x[2] + col_x[3] - helvetica_text_width("Uraian Transaksi", 8.5, true)) / 2.0;
         stream.push_str(&format!(
             "1 0 0 1 {:.2} {:.2} Tm (Uraian Transaksi) Tj\n",
-            col_x[2] + 4.0,
-            th_y
+            uraian_th_x, th_y
         ));
-        // Qty (Rata Kanan)
-        let qty_th_x = col_x[4] - 4.0 - helvetica_text_width("Qty", 8.5, true);
+
+        // Qty (Center)
+        let qty_th_x = (col_x[3] + col_x[4] - helvetica_text_width("Qty", 8.5, true)) / 2.0;
         stream.push_str(&format!(
             "1 0 0 1 {:.2} {:.2} Tm (Qty) Tj\n",
             qty_th_x, th_y
         ));
-        // Harga Satuan (Rata Kanan)
-        let harga_th_x = col_x[5] - 5.0 - helvetica_text_width("Harga Satuan", 8.5, true);
+
+        // Harga Satuan (Center)
+        let harga_th_x =
+            (col_x[4] + col_x[5] - helvetica_text_width("Harga Satuan", 8.5, true)) / 2.0;
         stream.push_str(&format!(
             "1 0 0 1 {:.2} {:.2} Tm (Harga Satuan) Tj\n",
             harga_th_x, th_y
         ));
-        // Debet (Rp) (Rata Kanan)
-        let debet_th_x = col_x[6] - 5.0 - helvetica_text_width("Debet (Rp)", 8.5, true);
+
+        // Debet (Rp) (Center)
+        let debet_th_x =
+            (col_x[5] + col_x[6] - helvetica_text_width("Debet (Rp)", 8.5, true)) / 2.0;
         stream.push_str(&format!(
             "1 0 0 1 {:.2} {:.2} Tm (Debet \\(Rp\\)) Tj\n",
             debet_th_x, th_y
         ));
-        // Kredit (Rp) (Rata Kanan)
-        let kredit_th_x = col_x[7] - 5.0 - helvetica_text_width("Kredit (Rp)", 8.5, true);
+
+        // Kredit (Rp) (Center)
+        let kredit_th_x =
+            (col_x[6] + col_x[7] - helvetica_text_width("Kredit (Rp)", 8.5, true)) / 2.0;
         stream.push_str(&format!(
             "1 0 0 1 {:.2} {:.2} Tm (Kredit \\(Rp\\)) Tj\n",
             kredit_th_x, th_y
         ));
-        // Saldo Berjalan (Rp) (Rata Kanan)
-        let saldo_th_x =
-            margin_right - 6.0 - helvetica_text_width("Saldo Berjalan (Rp)", 8.5, true);
+
+        // Saldo Berjalan (Rp) (Center)
+        let saldo_th_x = (col_x[7] + margin_right
+            - helvetica_text_width("Saldo Berjalan (Rp)", 8.5, true))
+            / 2.0;
         stream.push_str(&format!(
             "1 0 0 1 {:.2} {:.2} Tm (Saldo Berjalan \\(Rp\\)) Tj\n",
             saldo_th_x, th_y
