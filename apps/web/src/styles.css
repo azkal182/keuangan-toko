@@ -111,6 +111,15 @@ body {
   white-space: nowrap;
 }
 
+/* iOS Safari zoom prevention: form inputs must have at least 16px font on mobile */
+@media screen and (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 /* Dialog Styles */
 dialog {
   border: none;

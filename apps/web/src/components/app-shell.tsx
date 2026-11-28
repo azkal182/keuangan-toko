@@ -223,6 +223,22 @@ export function AppShell({
                 <span>Import</span>
               </NavLink>
             )}
+
+            {session.user.role === "owner" && (
+              <NavLink
+                to="/settings/users"
+                className={({ isActive }) =>
+                  `flex flex-1 items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold transition-all ${
+                    isActive
+                      ? "bg-emerald-50 text-emerald-900 border border-emerald-200 shadow-2xs"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`
+                }
+              >
+                <UserCog className="h-4 w-4 text-emerald-700" />
+                <span>Pengguna</span>
+              </NavLink>
+            )}
           </nav>
         )}
       </header>

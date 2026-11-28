@@ -32,12 +32,17 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-label={title}
-      className="m-auto fixed inset-0 z-50 p-0 rounded-2xl bg-transparent outline-none"
+      className="m-auto fixed inset-0 z-50 p-0 rounded-2xl bg-transparent outline-none max-w-full"
+      onClick={(e) => {
+        if (e.target === ref.current) {
+          onOpenChange(false);
+        }
+      }}
       onClose={() => onOpenChange(false)}
     >
-      <div className={`w-[95vw] ${maxWidth} mx-auto my-6 rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150`}>
-        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 bg-slate-50/70">
-          <div>
+      <div className={`w-[95vw] ${maxWidth} mx-auto my-3 sm:my-6 rounded-2xl border border-slate-200 bg-white shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150`}>
+        <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6 sm:py-4 bg-slate-50/70">
+          <div className="pr-2">
             <h2 className="text-base font-semibold text-slate-900">{title}</h2>
             {description && <p className="text-xs text-slate-500 mt-0.5">{description}</p>}
           </div>
@@ -45,12 +50,12 @@ export function Dialog({
             type="button"
             aria-label="Tutup"
             onClick={() => onOpenChange(false)}
-            className="rounded-lg p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
+            className="flex items-center justify-center min-h-[44px] min-w-[44px] -mr-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 transition-colors"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="max-h-[80vh] overflow-y-auto p-6">{children}</div>
+        <div className="max-h-[85vh] sm:max-h-[80vh] overflow-y-auto p-4 sm:p-6">{children}</div>
       </div>
     </dialog>
   );

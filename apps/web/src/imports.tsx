@@ -117,9 +117,9 @@ export function ImportWorkspace({ csrf, owner }: { csrf: string; owner: boolean 
                             isCurrent ? "bg-emerald-50/60 border-l-4 border-l-emerald-800" : "hover:bg-slate-50"
                           }`}
                         >
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold text-xs text-slate-900">{batch.original_filename}</span>
+                          <div className="space-y-1 min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-xs text-slate-900 truncate max-w-full">{batch.original_filename}</span>
                               <Badge
                                 variant={
                                   batch.status === "committed"

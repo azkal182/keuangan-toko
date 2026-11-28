@@ -79,9 +79,9 @@ export function PaymentsPanel({
         </div>
       </CardHeader>
 
-      <CardContent className="p-6 space-y-6">
+      <CardContent className="p-4 sm:p-6 space-y-6">
         {creating && (
-          <div className="p-5 rounded-xl border border-emerald-200 bg-emerald-50/30">
+          <div className="p-4 sm:p-5 rounded-xl border border-emerald-200 bg-emerald-50/30">
             <PaymentForm
               customer={customer}
               csrf={csrf}
@@ -123,7 +123,7 @@ export function PaymentsPanel({
                   <div key={payment.id} className="p-4 hover:bg-slate-50/70 transition-colors">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="space-y-1">
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                           <MoneyDisplay amount={payment.amount_idr} size="lg" variant="credit" />
                           <Badge variant="outline" className="font-mono text-xs">
                             {payment.method === "cash" ? "Tunai" : "Transfer Bank"}

@@ -201,40 +201,43 @@ export function RecordSaleDialog({
           />
         </div>
 
-        {/* Dynamic Items Table */}
-        <div className="border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-slate-100/80 border-b border-slate-200 text-slate-700 font-semibold uppercase text-[11px]">
-              <tr>
-                <th scope="col" className="p-3 pl-4 w-12 text-center">No</th>
-                <th scope="col" className="p-3 min-w-[14rem]">Nama Barang / Uraian</th>
-                <th scope="col" className="p-3 text-right w-28">Kuantitas (Qty)</th>
-                <th scope="col" className="p-3 text-right w-36">Harga Satuan (Rp)</th>
-                <th scope="col" className="p-3 text-right w-36">Subtotal (Rp)</th>
-                <th scope="col" className="p-3 pr-4 text-center w-14">Aksi</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
-              {items.map((item, index) => {
-                const qty = parseFloat(item.quantity) || 0;
-                const price = parseInt(item.unitPriceIdr.replace(/\D/g, ""), 10) || 0;
-                const subtotal = Math.round(qty * price);
+        {/* Dynamic Items: Mobile Card Layout vs Desktop Table Layout */}
+        <div>
+          {/* Mobile Card Layout */}
+          <div className="md:hidden space-y-3">
+            {items.map((item, index) => {
+              const qty = parseFloat(item.quantity) || 0;
+              const price = parseInt(item.unitPriceIdr.replace(/\D/g, ""), 10) || 0;
+              const subtotal = Math.round(qty * price);
 
-                return (
-                  <tr key={item.key} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="p-3 pl-4 text-center text-slate-500 font-mono">
-                      {index + 1}
-                    </td>
-                    <td className="p-3">
-                      <Input
-                        required
-                        placeholder="Contoh: Solasih, Lakban Coklat, Dobel Foam…"
-                        value={item.description}
-                        onChange={(e) => updateItem(item.key, "description", e.target.value)}
-                        className="h-8 text-xs"
-                      />
-                    </td>
-                    <td className="p-3">
+              return (
+                <div key={item.key} className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3">
+                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <span className="text-xs font-bold text-slate-700">Barang #{index + 1}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={items.length <= 1}
+                      onClick={() => removeItem(item.key)}
+                      title="Hapus baris barang ini"
+                      className="min-h-[36px] min-w-[36px] p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 -mr-1"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-slate-600">Nama Barang / Uraian</label>
+                    <Input
+                      required
+                      placeholder="Contoh: Solasih, Lakban Coklat…"
+                      value={item.description}
+                      onChange={(e) => updateItem(item.key, "description", e.target.value)}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-slate-600">Kuantitas (Qty)</label>
                       <Input
                         type="number"
                         step="any"
@@ -242,10 +245,11 @@ export function RecordSaleDialog({
                         required
                         value={item.quantity}
                         onChange={(e) => updateItem(item.key, "quantity", e.target.value)}
-                        className="h-8 text-xs text-right font-mono"
+                        className="text-right font-mono"
                       />
-                    </td>
-                    <td className="p-3">
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[11px] font-medium text-slate-600">Harga Satuan (Rp)</label>
                       <Input
                         type="text"
                         inputMode="numeric"
@@ -257,46 +261,128 @@ export function RecordSaleDialog({
                             : ""
                         }
                         onChange={(e) => updateItem(item.key, "unitPriceIdr", e.target.value)}
-                        className="h-8 text-xs text-right font-mono"
+                        className="text-right font-mono"
                       />
-                    </td>
-                    <td className="p-3 text-right font-mono font-semibold text-slate-800 tabular-nums">
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 text-xs">
+                    <span className="text-slate-500 font-medium">Subtotal Item:</span>
+                    <span className="font-mono font-bold text-slate-900 tabular-nums">
                       {formatRupiah(subtotal.toString())}
-                    </td>
-                    <td className="p-3 pr-4 text-center">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={items.length <= 1}
-                        onClick={() => removeItem(item.key)}
-                        title="Hapus baris barang ini"
-                        className="h-8 w-8 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot className="bg-slate-50/90 border-t border-slate-200">
-              <tr>
-                <td colSpan={6} className="p-3 pl-4">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={addItem}
-                    className="gap-1.5 text-xs font-semibold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    <span>Tambah Baris Barang Lagi</span>
-                  </Button>
-                </td>
-              </tr>
-            </tfoot>
-          </table>
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={addItem}
+              className="w-full gap-1.5 text-xs font-semibold text-emerald-800 border-emerald-300 hover:bg-emerald-50 py-2.5"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Tambah Baris Barang Lagi</span>
+            </Button>
+          </div>
+
+          {/* Desktop Table Layout */}
+          <div className="hidden md:block border border-slate-200 rounded-xl overflow-hidden shadow-2xs">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-slate-100/80 border-b border-slate-200 text-slate-700 font-semibold uppercase text-[11px]">
+                <tr>
+                  <th scope="col" className="p-3 pl-4 w-12 text-center">No</th>
+                  <th scope="col" className="p-3 min-w-[14rem]">Nama Barang / Uraian</th>
+                  <th scope="col" className="p-3 text-right w-28">Kuantitas (Qty)</th>
+                  <th scope="col" className="p-3 text-right w-36">Harga Satuan (Rp)</th>
+                  <th scope="col" className="p-3 text-right w-36">Subtotal (Rp)</th>
+                  <th scope="col" className="p-3 pr-4 text-center w-14">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 bg-white">
+                {items.map((item, index) => {
+                  const qty = parseFloat(item.quantity) || 0;
+                  const price = parseInt(item.unitPriceIdr.replace(/\D/g, ""), 10) || 0;
+                  const subtotal = Math.round(qty * price);
+
+                  return (
+                    <tr key={item.key} className="hover:bg-slate-50/60 transition-colors">
+                      <td className="p-3 pl-4 text-center text-slate-500 font-mono">
+                        {index + 1}
+                      </td>
+                      <td className="p-3">
+                        <Input
+                          required
+                          placeholder="Contoh: Solasih, Lakban Coklat, Dobel Foam…"
+                          value={item.description}
+                          onChange={(e) => updateItem(item.key, "description", e.target.value)}
+                          className="h-8 text-xs"
+                        />
+                      </td>
+                      <td className="p-3">
+                        <Input
+                          type="number"
+                          step="any"
+                          min="0.001"
+                          required
+                          value={item.quantity}
+                          onChange={(e) => updateItem(item.key, "quantity", e.target.value)}
+                          className="h-8 text-xs text-right font-mono"
+                        />
+                      </td>
+                      <td className="p-3">
+                        <Input
+                          type="text"
+                          inputMode="numeric"
+                          required
+                          placeholder="0"
+                          value={
+                            item.unitPriceIdr
+                              ? parseInt(item.unitPriceIdr.replace(/\D/g, ""), 10).toLocaleString("id-ID")
+                              : ""
+                          }
+                          onChange={(e) => updateItem(item.key, "unitPriceIdr", e.target.value)}
+                          className="h-8 text-xs text-right font-mono"
+                        />
+                      </td>
+                      <td className="p-3 text-right font-mono font-semibold text-slate-800 tabular-nums">
+                        {formatRupiah(subtotal.toString())}
+                      </td>
+                      <td className="p-3 pr-4 text-center">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={items.length <= 1}
+                          onClick={() => removeItem(item.key)}
+                          title="Hapus baris barang ini"
+                          className="h-8 w-8 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot className="bg-slate-50/90 border-t border-slate-200">
+                <tr>
+                  <td colSpan={6} className="p-3 pl-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addItem}
+                      className="gap-1.5 text-xs font-semibold text-emerald-800 border-emerald-300 hover:bg-emerald-50"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Tambah Baris Barang Lagi</span>
+                    </Button>
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
         </div>
 
         {/* Total & Submit Controls */}
@@ -308,20 +394,20 @@ export function RecordSaleDialog({
             <MoneyDisplay amount={computedGrandTotal.toString()} size="lg" variant="danger" />
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2">
             <Button
               type="button"
               variant="outline"
               disabled={submitting}
               onClick={() => onOpenChange(false)}
-              className="text-xs"
+              className="w-full sm:w-auto text-xs"
             >
               Batal
             </Button>
             <Button
               type="submit"
               disabled={submitting || computedGrandTotal <= 0n}
-              className="gap-2 text-xs font-semibold shadow-sm"
+              className="w-full sm:w-auto gap-2 text-xs font-semibold shadow-sm"
             >
               <ShoppingBag className="h-4 w-4" />
               <span>{submitting ? "Menyimpan ke Buku Piutang…" : "Simpan ke Buku Piutang"}</span>

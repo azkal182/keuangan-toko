@@ -411,7 +411,7 @@ function CustomerList({ onSelect, revision }: { onSelect: (id: string) => void; 
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/90 text-slate-600 font-semibold tracking-wider uppercase text-[11px]">
-                    <th scope="col" className="p-3.5 pl-6 sticky left-0 z-10 bg-slate-50 border-r border-slate-200/80 shadow-2xs min-w-[14rem]">
+                    <th scope="col" className="p-3.5 pl-3 sm:pl-6 sticky left-0 z-10 bg-slate-50 border-r border-slate-200/80 shadow-2xs min-w-[10rem] sm:min-w-[14rem]">
                       Pelanggan
                     </th>
                     <th scope="col" className="p-3.5 text-right font-semibold text-slate-900 min-w-[8rem]">
@@ -442,7 +442,7 @@ function CustomerList({ onSelect, revision }: { onSelect: (id: string) => void; 
                         onClick={() => onSelect(customer.id)}
                         className="group hover:bg-emerald-50/40 transition-colors cursor-pointer"
                       >
-                        <td className="p-3.5 pl-6 sticky left-0 z-1 bg-white group-hover:bg-emerald-50/40 border-r border-slate-200/80 transition-colors">
+                        <td className="p-3.5 pl-3 sm:pl-6 sticky left-0 z-1 bg-white group-hover:bg-emerald-50 border-r border-slate-200/80 transition-colors">
                           <div className="flex flex-col">
                             <span className="font-semibold text-slate-900 group-hover:text-emerald-950 text-sm">
                               {customer.name}
@@ -710,7 +710,7 @@ function CustomerDetail({
 
             {/* Quick Actions */}
             {mode === "view" && (canWrite || canMerge) && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {canWrite && (
                   <Button
                     size="sm"
@@ -830,7 +830,7 @@ function CustomerDetail({
         }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-          <TabsList className="bg-slate-200/70 p-1 rounded-xl">
+          <TabsList className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto bg-slate-200/70 p-1 rounded-xl">
             <TabsTrigger value="ledger" className="gap-2 text-xs">
               <span>Buku Piutang</span>
             </TabsTrigger>
@@ -838,16 +838,6 @@ function CustomerDetail({
               <span>Riwayat Pembayaran</span>
             </TabsTrigger>
           </TabsList>
-
-          {canWrite && (
-            <Button
-              onClick={() => setRecordSaleOpen(true)}
-              className="gap-2 shadow-2xs text-xs font-semibold bg-emerald-700 hover:bg-emerald-800 text-white"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Catat Belanja / Piutang</span>
-            </Button>
-          )}
         </div>
 
         <TabsContent value="ledger">

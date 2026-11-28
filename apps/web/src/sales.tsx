@@ -231,8 +231,8 @@ function SaleReview({
             ) : (
               <div className="space-y-4">
                 {/* Line Item Table */}
-                <div className="rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
-                  <table className="w-full text-left text-xs border-collapse">
+                <div className="rounded-xl border border-slate-200 overflow-x-auto shadow-2xs">
+                  <table className="w-full text-left text-xs border-collapse min-w-[500px]">
                     <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase text-[11px]">
                       <tr>
                         <th className="p-3 pl-4">No</th>
@@ -465,7 +465,92 @@ function SaleForm({
           <span className="text-xs text-slate-500">{items.length} item</span>
         </div>
 
-        <div className="rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
+        {/* Line Items: Mobile Card Layout vs Desktop Table Layout */}
+        <div className="md:hidden space-y-3">
+          {items.map((item, index) => {
+            const descError = error?.fields[`items.${index}.description`];
+            const qtyError = error?.fields[`items.${index}.quantity`];
+            const priceError = error?.fields[`items.${index}.unit_price_idr`];
+
+            const qtyVal = parseFloat(item.quantity) || 0;
+            const priceVal = BigInt(item.unit_price_idr || "0");
+            const rowTotal = priceVal * BigInt(Math.round(qtyVal));
+
+            return (
+              <div key={item.key} className="p-3.5 rounded-xl border border-slate-200 bg-white shadow-2xs space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                  <span className="text-xs font-bold text-slate-700">Barang #{index + 1}</span>
+                  {items.length > 1 && (
+                    <button
+                      type="button"
+                      title="Hapus baris item"
+                      onClick={() => setItems((curr) => curr.filter((r) => r.key !== item.key))}
+                      className="min-h-[36px] min-w-[36px] flex items-center justify-center p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors -mr-1"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[11px] font-medium text-slate-600">
+                    Uraian Barang <span className="text-rose-600">*</span>
+                  </label>
+                  <Input
+                    required
+                    value={item.description}
+                    placeholder="contoh: Beras Ramos 50kg"
+                    maxLength={1000}
+                    aria-invalid={!!descError}
+                    onChange={(e) => updateItem(item.key, "description", e.target.value)}
+                  />
+                  {descError && <p className="text-[10px] text-rose-600 mt-0.5">{descError}</p>}
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-slate-600">
+                      Kuantitas <span className="text-rose-600">*</span>
+                    </label>
+                    <Input
+                      required
+                      type="number"
+                      step="any"
+                      min="0.001"
+                      value={item.quantity}
+                      aria-invalid={!!qtyError}
+                      onChange={(e) => updateItem(item.key, "quantity", e.target.value)}
+                      className="font-mono text-right"
+                    />
+                    {qtyError && <p className="text-[10px] text-rose-600 mt-0.5">{qtyError}</p>}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-medium text-slate-600">
+                      Harga Satuan (Rp) <span className="text-rose-600">*</span>
+                    </label>
+                    <Input
+                      required
+                      inputMode="numeric"
+                      pattern="[0-9]+"
+                      value={item.unit_price_idr}
+                      placeholder="0"
+                      aria-invalid={!!priceError}
+                      onChange={(e) => updateItem(item.key, "unit_price_idr", e.target.value)}
+                      className="font-mono text-right"
+                    />
+                    {priceError && <p className="text-[10px] text-rose-600 mt-0.5">{priceError}</p>}
+                  </div>
+                </div>
+                <div className="flex items-center justify-between pt-1 text-xs">
+                  <span className="text-slate-500 font-medium">Subtotal Item:</span>
+                  <span className="font-mono font-bold text-slate-900 tabular-nums">
+                    {formatRupiah(rowTotal.toString())}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="hidden md:block rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
           <table className="w-full text-left text-xs border-collapse">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold uppercase text-[11px]">
               <tr>

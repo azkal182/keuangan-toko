@@ -88,7 +88,7 @@ export function ReceivablesAging() {
             </div>
 
             {/* As Of Form */}
-            <form onSubmit={applyFilters} className="flex items-center gap-2">
+            <form onSubmit={applyFilters} className="flex flex-wrap items-center gap-2">
               <div className="flex items-center gap-1.5 text-xs">
                 <Calendar className="h-3.5 w-3.5 text-slate-400" />
                 <span className="text-slate-500">Per Tanggal:</span>
@@ -128,7 +128,7 @@ export function ReceivablesAging() {
                     <MoneyDisplay
                       amount={state.data.data.total_open_idr}
                       size="xl"
-                      className="text-white text-3xl font-extrabold"
+                      className="text-white text-2xl sm:text-3xl font-extrabold break-all"
                     />
                   </div>
                   <p className="text-xs text-slate-300 mt-1">

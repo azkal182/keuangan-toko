@@ -107,28 +107,29 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
                 cursors: [],
               });
             }}
-            className="flex flex-wrap items-center gap-2"
+            className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 w-full sm:w-auto"
           >
-            <div className="flex items-center gap-1.5 text-xs">
-              <Calendar className="h-3.5 w-3.5 text-slate-400" />
-              <Input name="from" type="date" className="h-8 text-xs w-32" />
-              <span className="text-slate-400">s/d</span>
-              <Input name="to" type="date" className="h-8 text-xs w-32" />
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 text-xs w-full sm:w-auto">
+              <Input name="from" type="date" aria-label="Dari tanggal" className="h-8 text-xs w-full sm:w-32" />
+              <span className="text-slate-400 text-center">s/d</span>
+              <Input name="to" type="date" aria-label="Sampai tanggal" className="h-8 text-xs w-full sm:w-32" />
             </div>
-            <Button type="submit" variant="secondary" size="sm" className="h-8 text-xs gap-1">
-              <Filter className="h-3 w-3" />
-              <span>Filter</span>
-            </Button>
-            <Button
-              type="reset"
-              variant="outline"
-              size="sm"
-              onClick={() => setQuery({ cursors: [] })}
-              className="h-8 text-xs gap-1"
-            >
-              <RotateCcw className="h-3 w-3" />
-              <span>Reset</span>
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button type="submit" variant="secondary" size="sm" className="h-8 text-xs gap-1 flex-1 sm:flex-initial">
+                <Filter className="h-3 w-3" />
+                <span>Filter</span>
+              </Button>
+              <Button
+                type="reset"
+                variant="outline"
+                size="sm"
+                onClick={() => setQuery({ cursors: [] })}
+                className="h-8 text-xs gap-1 flex-1 sm:flex-initial"
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>Reset</span>
+              </Button>
+            </div>
             <div className="h-4 w-px bg-slate-200 hidden sm:block" />
             <Button
               type="button"
@@ -137,7 +138,7 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
               disabled={isExporting}
               onClick={handleExportPdf}
               title="Cetak atau unduh dokumen rincian tagihan piutang belum lunas dalam format PDF"
-              className="h-8 text-xs gap-1.5 border-emerald-600/30 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900 font-medium"
+              className="h-8 text-xs gap-1.5 border-emerald-600/30 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900 font-medium w-full sm:w-auto"
             >
               {isExporting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-700" />
@@ -182,7 +183,7 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
               </div>
 
               {/* Sorting Toggle Buttons */}
-              <div className="flex items-center gap-1 bg-slate-200/80 p-0.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-1 bg-slate-200/80 p-0.5 rounded-xl border border-slate-200 text-xs shadow-2xs w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => {
@@ -191,7 +192,7 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
                       setQuery((q) => ({ ...q, cursors: [] }));
                     }
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold text-center transition-all cursor-pointer ${
                     sortOrder === "desc"
                       ? "bg-white text-emerald-950 shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
@@ -207,13 +208,13 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
                       setQuery((q) => ({ ...q, cursors: [] }));
                     }
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold text-center transition-all cursor-pointer ${
                     sortOrder === "asc"
                       ? "bg-white text-emerald-950 shadow-xs"
                       : "text-slate-600 hover:text-slate-900"
                   }`}
                 >
-                  Terlama di Atas (Kronologis)
+                  Terlama (Kronologis)
                 </button>
               </div>
             </div>
