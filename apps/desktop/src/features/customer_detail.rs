@@ -379,6 +379,15 @@ impl Desktop {
                                             this.ledger_page_idx = 0;
                                             cx.notify();
                                         })),
+                                    )
+                                    .child(tool_separator())
+                                    .child(
+                                        Button::new("btn-export-bill-pdf")
+                                            .outline()
+                                            .label("Cetak Tagihan PDF")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.export_customer_bill_pdf(cx);
+                                            })),
                                     ),
                                 CustomerTab::Payments => div()
                                     .flex()

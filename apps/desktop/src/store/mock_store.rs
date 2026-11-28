@@ -820,6 +820,61 @@ impl TokoStoreAdapter for MockDataAdapter {
         })
     }
 
+    fn export_bill_pdf(
+        &self,
+        customer_id: &str,
+        from: Option<NaiveDate>,
+        to: Option<NaiveDate>,
+    ) -> Result<Vec<u8>, AppError> {
+        let cust = self
+            .customers
+            .get(customer_id)
+            .ok_or_else(|| AppError("Pelanggan tidak ditemukan.".into()))?;
+
+        if let (Some(f), Some(t)) = (from, to) {
+            if f > t {
+                return Err(AppError(
+                    "Tanggal awal filter tidak boleh melebihi tanggal akhir.".into(),
+                ));
+            }
+        }
+
+        let ledger = self.get_ledger(
+            customer_id,
+            &LedgerQuery {
+                from,
+                to,
+                order_desc: false,
+            },
+        )?;
+
+        let unpaid_items: Vec<crate::pdf::UnpaidBillItem> = ledger
+            .entries
+            .into_iter()
+            .filter(|e| e.debit_idr > 0 && !e.is_reversed && e.remaining_idr > 0)
+            .map(|e| crate::pdf::UnpaidBillItem {
+                effective_date: e.effective_date,
+                description: e.description,
+                quantity: e.quantity,
+                unit_price_idr: e.unit_price_idr,
+                debit_idr: e.debit_idr,
+                allocated_idr: e.allocated_idr,
+                remaining_idr: e.remaining_idr,
+            })
+            .collect();
+
+        let bill = crate::pdf::CustomerBillData {
+            customer_id: uuid::Uuid::parse_str(&cust.id).unwrap_or_else(|_| uuid::Uuid::new_v4()),
+            customer_code: cust.code.clone(),
+            customer_name: cust.name.clone(),
+            customer_address: cust.address.clone(),
+            printed_at: chrono::Utc::now(),
+            items: unpaid_items,
+        };
+
+        Ok(crate::pdf::generate_customer_bill_pdf(&bill))
+    }
+
     fn create_instant_sale(
         &mut self,
         customer_id: &str,
@@ -1835,5 +1890,25 @@ mod tests {
             + aging.future_date;
         assert_eq!(sum_buckets, aging.total_open_idr);
         assert!(aging.unknown_date >= 45_000);
+    }
+
+    #[test]
+    fn test_export_bill_pdf_generates_valid_pdf_for_unpaid_entries() {
+        let store = MockDataAdapter::new();
+        let customer = store
+            .list_customers(&CustomerQuery {
+                search: Some("Contoh A".into()),
+                active_only: true,
+            })
+            .into_iter()
+            .next()
+            .unwrap();
+
+        let pdf_bytes = store.export_bill_pdf(&customer.id, None, None).unwrap();
+        assert!(pdf_bytes.starts_with(b"%PDF-1.4"));
+        assert!(pdf_bytes.ends_with(b"%%EOF\n"));
+        let pdf_str = String::from_utf8_lossy(&pdf_bytes);
+        assert!(pdf_str.contains("PIUTANG REZA PUTRA"));
+        assert!(pdf_str.contains("Pelanggan Contoh A"));
     }
 }

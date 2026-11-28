@@ -10,6 +10,7 @@
 mod app;
 mod features;
 mod mock;
+pub mod pdf;
 pub mod store;
 pub mod ui;
 
@@ -1037,6 +1038,92 @@ impl Desktop {
         self.picker_modal = None;
         self.kit_dialog_open = false;
         self.active_modal = Some(ActiveModal::FilterLedgerDate);
+    }
+
+    pub fn export_customer_bill_pdf(&mut self, cx: &mut Context<Self>) {
+        let Some(cid) = self.selected_customer_id.clone() else {
+            self.status_msg = "Pelanggan belum dipilih.".into();
+            cx.notify();
+            return;
+        };
+        let cust_name = self
+            .detail_result
+            .as_ref()
+            .and_then(|(_, r)| r.as_ref().ok())
+            .map(|d| d.customer.name.clone())
+            .unwrap_or_else(|| "Pelanggan".into());
+
+        let from = self.ledger_from;
+        let to = self.ledger_to;
+
+        self.is_loading = true;
+        self.loading_label = "Mengekspor Tagihan PDF...".into();
+        self.status_msg = "Menyiapkan dokumen tagihan PDF...".into();
+        cx.notify();
+
+        let reader = self.store.background_reader();
+        let request = cx.background_spawn(async move { reader.export_bill_pdf(&cid, from, to) });
+
+        cx.spawn(async move |this, cx| {
+            let result = request.await;
+            let _ = this.update(cx, |this, cx| {
+                this.is_loading = false;
+                match result {
+                    Ok(pdf_bytes) => {
+                        let download_dir = std::env::var("USERPROFILE")
+                            .map(|p| std::path::PathBuf::from(p).join("Downloads"))
+                            .unwrap_or_else(|_| {
+                                std::env::current_dir()
+                                    .unwrap_or_else(|_| std::path::PathBuf::from("."))
+                            });
+
+                        let safe_name: String = cust_name
+                            .chars()
+                            .map(|c| {
+                                if c.is_alphanumeric() || c == '-' || c == '_' {
+                                    c
+                                } else {
+                                    '_'
+                                }
+                            })
+                            .collect();
+                        let today_str = Local::now().format("%Y%m%d_%H%M%S").to_string();
+                        let file_name =
+                            format!("Tagihan-Reza-Putra-{}-{}.pdf", safe_name, today_str);
+                        let file_path = download_dir.join(&file_name);
+
+                        match std::fs::write(&file_path, &pdf_bytes) {
+                            Ok(_) => {
+                                this.status_msg = format!(
+                                    "Tagihan PDF berhasil disimpan: {}",
+                                    file_path.display()
+                                );
+                                #[cfg(windows)]
+                                {
+                                    let _ = std::process::Command::new("cmd")
+                                        .args(["/C", "start", "", &file_path.to_string_lossy()])
+                                        .spawn();
+                                }
+                                #[cfg(not(windows))]
+                                {
+                                    let _ = std::process::Command::new("xdg-open")
+                                        .arg(&file_path)
+                                        .spawn();
+                                }
+                            }
+                            Err(e) => {
+                                this.status_msg = format!("Gagal menyimpan berkas PDF: {e}");
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        this.status_msg = format!("Gagal mencetak tagihan PDF: {e}");
+                    }
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     pub fn open_new_user_modal(&mut self) {

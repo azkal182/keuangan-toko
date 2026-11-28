@@ -754,6 +754,46 @@ impl TokoStoreAdapter for HttpApiAdapter {
         Ok(total)
     }
 
+    fn export_bill_pdf(
+        &self,
+        customer_id: &str,
+        from: Option<NaiveDate>,
+        to: Option<NaiveDate>,
+    ) -> Result<Vec<u8>, AppError> {
+        let url = format!(
+            "{}/api/v1/customers/{customer_id}/ledger/export-pdf",
+            self.base_url
+        );
+        let request_session = self.session.lock().unwrap().as_ref().map(|s| s.generation);
+        let mut req = self.agent.get(&url).set("Accept", "application/pdf");
+        if let Some(f) = from {
+            req = req.query("from", &f.to_string());
+        }
+        if let Some(t) = to {
+            req = req.query("to", &t.to_string());
+        }
+        let resp = req.call().map_err(|e| match e {
+            ureq::Error::Status(code, resp) => {
+                let v = resp
+                    .into_string()
+                    .ok()
+                    .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                    .unwrap_or(Value::Null);
+                self.api_error(code, &v, request_session)
+            }
+            ureq::Error::Transport(t) => AppError(format!(
+                "Tidak dapat terhubung ke server ({}): {}",
+                self.base_url, t
+            )),
+        })?;
+        use std::io::Read;
+        let mut bytes = Vec::new();
+        resp.into_reader()
+            .read_to_end(&mut bytes)
+            .map_err(|e| AppError(format!("Gagal membaca data PDF dari server: {e}")))?;
+        Ok(bytes)
+    }
+
     fn reverse_transaction(
         &mut self,
         customer_id: &str,

@@ -6,6 +6,14 @@
 
 ## Ringkasan
 
+- **Fitur Ekspor / Cetak PDF Rincian Tagihan Piutang pada Aplikasi Desktop (28 November 2026):**
+  - Implementasi metode `export_bill_pdf` pada trait `TokoStoreAdapter`:
+    - `HttpApiAdapter`: Mengunduh stream berkas PDF langsung dari API server `GET /api/v1/customers/{id}/ledger/export-pdf` (`API-108`) dengan query filter tanggal aktif.
+    - `MockDataAdapter`: Menyediakan generator PDF pure-Rust bawaan (`apps/desktop/src/pdf.rs`) untuk mencetak transaksi tagihan belum lunas (`remaining_idr > 0`) saat bekerja offline / mode simulasi.
+  - Integrasi antarmuka Desktop (`apps/desktop/src/features/customer_detail.rs`): Menambahkan tombol "Cetak Tagihan PDF" pada bar kontrol sub-tab Buku Piutang berdampingan dengan filter tanggal dan toggle urutan kronologis.
+  - Alur asinkron latar belakang (`apps/desktop/src/main.rs`): Operasi ekspor dijalankan di background worker (`cx.background_spawn`) dengan indikator proses loading agar UI tetap lancar 60 FPS tanpa freeze. Berkas PDF disimpan ke direktori Downloads pengguna (`%USERPROFILE%\Downloads`) dan secara otomatis dibuka menggunakan pembaca PDF default sistem Windows via perintah shell native.
+  - Verifikasi: 24 unit tests desktop lulus (termasuk unit test `test_export_bill_pdf_generates_valid_pdf_for_unpaid_entries`), Clippy desktop 0 warning, dan verifikasi pra-commit workspace tanpa desktop lulus 100%.
+
 - **Penyempurnaan Layout PDF & Rebranding Web "Piutang Reza Putra" (28 November 2026):**
   - Rebalancing lebar kolom tabel PDF: Kolom Uraian Transaksi dirapikan (125 pt) dan batas pemotongan teks disesuaikan (26 karakter) agar kolom Saldo Berjalan (Rp) memiliki ruang lega (130 pt) dan tidak terpotong di tepi kanan halaman.
   - Perataan teks tabel PDF: Judul kolom pada baris header tabel (No, Tanggal, Uraian Transaksi, Qty, Harga Satuan, Debet, Kredit, Saldo Berjalan) kini berposisi rata tengah (*center-aligned*), sedangkan nilai data nominal angka dan baris total berposisi rata kanan (*right-aligned*).

@@ -365,8 +365,14 @@ pub trait TokoStoreAdapter: Send + Sync {
         reason: &str,
     ) -> Result<(), AppError>;
 
-    // Buku Piutang (Ledger) & Penjualan (API-105, API-201..203, API-304, API-306)
+    // Buku Piutang (Ledger) & Penjualan (API-105, API-108, API-201..203, API-304, API-306)
     fn get_ledger(&self, customer_id: &str, query: &LedgerQuery) -> Result<LedgerPage, AppError>;
+    fn export_bill_pdf(
+        &self,
+        customer_id: &str,
+        from: Option<NaiveDate>,
+        to: Option<NaiveDate>,
+    ) -> Result<Vec<u8>, AppError>;
     fn create_instant_sale(
         &mut self,
         customer_id: &str,
