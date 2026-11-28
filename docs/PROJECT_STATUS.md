@@ -6,6 +6,10 @@
 
 ## Ringkasan
 
+- **Build Installer Release Beta 4 Desktop (28 November 2026):**
+  - Executable profil release `target\release\toko-desktop.exe` dan paket installer `dist\desktop\Piutang-Reza-Putra-Setup-0.1.0-beta.4.exe` (10.360.252 bytes) berhasil dibangun secara penuh menggunakan `build-installer.ps1` dan Inno Setup Compiler 6.7.3.
+  - Memuat seluruh pembaruan terbaru dari branch `main`: integrasi fitur ekspor / cetak PDF tagihan piutang belum lunas (A4 portrait, kop Piutang Reza Putra, header rata tengah, nominal rata kanan), alur worker latar belakang asinkron, serta pembukaan berkas PDF otomatis di Windows.
+
 - **Fitur Ekspor / Cetak PDF Rincian Tagihan Piutang pada Aplikasi Desktop (28 November 2026):**
   - Implementasi metode `export_bill_pdf` pada trait `TokoStoreAdapter`:
     - `HttpApiAdapter`: Mengunduh stream berkas PDF langsung dari API server `GET /api/v1/customers/{id}/ledger/export-pdf` (`API-108`) dengan query filter tanggal aktif.
