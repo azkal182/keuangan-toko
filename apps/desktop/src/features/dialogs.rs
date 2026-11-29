@@ -815,8 +815,14 @@ impl Desktop {
                                                 ))
                                                 .into_any_element()
                                         } else {
+                                            let is_locked_code = idx == 0
+                                                && matches!(
+                                                    modal,
+                                                    ActiveModal::NewCustomer
+                                                        | ActiveModal::EditCustomer { .. }
+                                                );
                                             Input::new(&self.customer_form_inputs[idx])
-                                                .disabled(self.is_loading)
+                                                .disabled(self.is_loading || is_locked_code)
                                                 .into_any_element()
                                         },
                                     )

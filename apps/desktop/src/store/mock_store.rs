@@ -520,7 +520,7 @@ impl TokoStoreAdapter for MockDataAdapter {
             });
         }
 
-        list.sort_by(|a, b| a.name.cmp(&b.name));
+        list.sort_by_key(|a| super::customer_code_sort_key(a.code.as_deref(), &a.name));
         list
     }
 
@@ -550,11 +550,15 @@ impl TokoStoreAdapter for MockDataAdapter {
             return Err(AppError("Nama pelanggan wajib diisi.".into()));
         }
 
-        let code_normalized = input
+        let provided_code = input
             .code
             .as_ref()
             .map(|c| c.trim().to_uppercase())
             .filter(|c| !c.is_empty());
+
+        let code_normalized = Some(provided_code.unwrap_or_else(|| {
+            super::next_customer_code(self.customers.values().filter_map(|c| c.code.as_deref()))
+        }));
 
         if let Some(ref code_clean) = code_normalized {
             if self.customers.values().any(|c| {

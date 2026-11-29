@@ -534,7 +534,7 @@ impl TokoStoreAdapter for HttpApiAdapter {
                     out.extend(items.iter().filter_map(parse_summary));
                 }
             }
-            out.sort_by_key(|a| a.name.to_lowercase());
+            out.sort_by_key(|a| super::customer_code_sort_key(a.code.as_deref(), &a.name));
             Ok(out)
         })?;
 

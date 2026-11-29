@@ -409,3 +409,88 @@ pub trait TokoStoreAdapter: Send + Sync {
     fn update_user(&mut self, id: &str, input: &UpdateUserInput) -> Result<UserItem, AppError>;
     fn reset_password(&mut self, id: &str, temporary_password: &str) -> Result<(), AppError>;
 }
+
+/// Menghitung kunci pengurutan natural berdasarkan kode pelanggan:
+/// - Pelanggan dengan kode berada di atas pelanggan tanpa kode (`0` vs `1`)
+/// - Prefix huruf (lowercase) diikuti nilai numerik bilangan bulat
+pub fn customer_code_sort_key(code: Option<&str>, name: &str) -> (u8, String, u64, String, String) {
+    let lower_name = name.to_lowercase();
+    let Some(raw) = code.map(str::trim).filter(|c| !c.is_empty()) else {
+        return (1, String::new(), u64::MAX, String::new(), lower_name);
+    };
+    let folded = raw.to_lowercase();
+    let prefix_end = folded
+        .find(|ch: char| ch.is_ascii_digit())
+        .unwrap_or(folded.len());
+    let (prefix, rest) = folded.split_at(prefix_end);
+    let num_end = rest
+        .find(|ch: char| !ch.is_ascii_digit())
+        .unwrap_or(rest.len());
+    let (digits, suffix) = rest.split_at(num_end);
+    let number = if digits.is_empty() {
+        u64::MAX
+    } else {
+        digits.parse::<u64>().unwrap_or(u64::MAX)
+    };
+    (0, prefix.to_owned(), number, suffix.to_owned(), lower_name)
+}
+
+/// Menghasilkan kode pelanggan berikutnya berdasarkan angka terbesar dari kode yang sudah ada.
+/// Mengutamakan prefix `"P"` dengan padding 3 digit (misal `P001`, `P018`), atau mengikuti prefix yang sudah ada.
+pub fn next_customer_code<'a>(existing_codes: impl IntoIterator<Item = &'a str>) -> String {
+    let mut max_p_num: Option<(u64, usize)> = None;
+    let mut max_other: Option<(String, u64, usize)> = None;
+
+    for raw in existing_codes {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Some(first_digit_idx) = trimmed.find(|ch: char| ch.is_ascii_digit()) else {
+            continue;
+        };
+        if first_digit_idx == 0 {
+            continue;
+        }
+        let (prefix, digits_part) = trimmed.split_at(first_digit_idx);
+        if !digits_part.chars().all(|ch| ch.is_ascii_digit()) {
+            continue;
+        }
+        let Ok(num) = digits_part.parse::<u64>() else {
+            continue;
+        };
+        let width = digits_part.len().max(3);
+        if prefix.eq_ignore_ascii_case("P") {
+            match max_p_num {
+                Some((curr_max, curr_w)) if num > curr_max => {
+                    max_p_num = Some((num, width.max(curr_w)));
+                }
+                None => {
+                    max_p_num = Some((num, width));
+                }
+                _ => {}
+            }
+        } else {
+            let upper_prefix = prefix.to_uppercase();
+            match &max_other {
+                Some((_, curr_max, curr_w)) if num > *curr_max => {
+                    max_other = Some((upper_prefix, num, width.max(*curr_w)));
+                }
+                None => {
+                    max_other = Some((upper_prefix, num, width));
+                }
+                _ => {}
+            }
+        }
+    }
+
+    if let Some((max_num, width)) = max_p_num {
+        let next = max_num.saturating_add(1);
+        return format!("P{next:0width$}");
+    }
+    if let Some((prefix, max_num, width)) = max_other {
+        let next = max_num.saturating_add(1);
+        return format!("{prefix}{next:0width$}");
+    }
+    "P001".to_owned()
+}

@@ -875,6 +875,47 @@ function CustomerDetail({
   );
 }
 
+function computeNextCustomerCode(codes: (string | null | undefined)[]): string {
+  let maxPNum = -1;
+  let maxPWidth = 3;
+  let maxOtherPrefix = "";
+  let maxOtherNum = -1;
+  let maxOtherWidth = 3;
+
+  for (const raw of codes) {
+    const trimmed = raw?.trim();
+    if (!trimmed) continue;
+    const match = /^([^0-9]+)([0-9]+)$/.exec(trimmed);
+    if (!match) continue;
+    const prefix = match[1];
+    const digits = match[2];
+    const num = Number.parseInt(digits, 10);
+    if (!Number.isFinite(num)) continue;
+    const width = Math.max(digits.length, 3);
+    if (prefix.toUpperCase() === "P") {
+      if (num > maxPNum) {
+        maxPNum = num;
+        maxPWidth = Math.max(width, maxPWidth);
+      }
+    } else {
+      const upper = prefix.toUpperCase();
+      if (num > maxOtherNum) {
+        maxOtherPrefix = upper;
+        maxOtherNum = num;
+        maxOtherWidth = Math.max(width, maxOtherWidth);
+      }
+    }
+  }
+
+  if (maxPNum >= 0) {
+    return `P${String(maxPNum + 1).padStart(maxPWidth, "0")}`;
+  }
+  if (maxOtherNum >= 0) {
+    return `${maxOtherPrefix}${String(maxOtherNum + 1).padStart(maxOtherWidth, "0")}`;
+  }
+  return "P001";
+}
+
 function CustomerForm({
   customer,
   csrf,
@@ -890,13 +931,51 @@ function CustomerForm({
 }) {
   const [error, setError] = useState<ApiFailure>();
   const [pending, setPending] = useState(false);
+  const [codeValue, setCodeValue] = useState(customer?.code ?? "");
+
+  useEffect(() => {
+    if (customer) {
+      setCodeValue(customer.code ?? "");
+      return;
+    }
+    let active = true;
+    void (async () => {
+      try {
+        const codes: (string | null | undefined)[] = [];
+        let cursor: string | undefined;
+        for (let page = 0; page < 10; page++) {
+          const res = readResult(
+            await api.GET("/api/v1/customers", {
+              params: { query: { limit: 100, cursor } },
+            }),
+          );
+          for (const item of res.data.items) {
+            const unpacked = unpackCustomer(item as CustomerSummary | Schema["Customer"]);
+            codes.push(unpacked.customer.code);
+          }
+          if (!res.meta.next_cursor) break;
+          cursor = res.meta.next_cursor;
+        }
+        if (active) {
+          setCodeValue((prev) => (prev.trim() === "" ? computeNextCustomerCode(codes) : prev));
+        }
+      } catch {
+        if (active) {
+          setCodeValue((prev) => (prev.trim() === "" ? "P001" : prev));
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [customer]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const identity = {
       name: String(data.get("name")),
-      code: String(data.get("code")) || null,
+      code: String(data.get("code") ?? "").trim() || null,
       address: String(data.get("address")) || null,
     };
     setError(undefined);
@@ -937,15 +1016,17 @@ function CustomerForm({
 
       <div className="space-y-1.5">
         <label className="text-xs font-semibold text-slate-700" htmlFor="cust-code">
-          Kode Pelanggan (opsional)
+          Kode Pelanggan <span className="text-emerald-700 font-normal">(Ditetapkan otomatis oleh sistem)</span>
         </label>
         <Input
           id="cust-code"
           name="code"
-          defaultValue={customer?.code ?? ""}
+          value={codeValue}
+          readOnly
           maxLength={128}
-          placeholder="contoh: PLG-001"
+          placeholder="Memuat kode otomatis…"
           aria-invalid={!!error?.fields.code}
+          className="font-mono bg-slate-100 text-slate-700 cursor-not-allowed"
         />
         {error?.fields.code && <p className="text-xs text-rose-600">{error.fields.code}</p>}
       </div>

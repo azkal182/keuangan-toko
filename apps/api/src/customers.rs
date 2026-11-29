@@ -8,7 +8,7 @@ use toko_contracts::{
         UpdateCustomer,
     },
 };
-use toko_domain::customer::{CustomerIdentity, fold_customer_code};
+use toko_domain::customer::{CustomerIdentity, fold_customer_code, next_customer_code};
 use uuid::Uuid;
 
 use crate::{
@@ -82,9 +82,33 @@ pub async fn list(
          )
          SELECT c.id, c.code, c.name, c.address, c.is_active, c.version, t.outstanding::text outstanding_idr, t.credit::text customer_credit_idr
          FROM customers c JOIN totals t ON t.id=c.id
-         WHERE ($1::uuid IS NULL OR c.id > $1)
+         WHERE ($1::uuid IS NULL OR EXISTS (
+           SELECT 1 FROM customers cr WHERE cr.id = $1::uuid
+           AND (
+             CASE WHEN c.normalized_code IS NULL THEN 1 ELSE 0 END,
+             coalesce(substring(c.normalized_code FROM '^[^0-9]+'), ''),
+             coalesce(NULLIF(substring(c.normalized_code FROM '[0-9]+'), '')::numeric, 999999999999),
+             coalesce(c.normalized_code, ''),
+             lower(c.name),
+             c.id
+           ) > (
+             CASE WHEN cr.normalized_code IS NULL THEN 1 ELSE 0 END,
+             coalesce(substring(cr.normalized_code FROM '^[^0-9]+'), ''),
+             coalesce(NULLIF(substring(cr.normalized_code FROM '[0-9]+'), '')::numeric, 999999999999),
+             coalesce(cr.normalized_code, ''),
+             lower(cr.name),
+             cr.id
+           )
+         ))
            AND ($2 = '' OR strpos(lower(c.name), lower($2)) > 0 OR strpos(c.normalized_code, $3) > 0)
-         ORDER BY c.id LIMIT $4",
+         ORDER BY
+           CASE WHEN c.normalized_code IS NULL THEN 1 ELSE 0 END ASC,
+           coalesce(substring(c.normalized_code FROM '^[^0-9]+'), '') ASC,
+           coalesce(NULLIF(substring(c.normalized_code FROM '[0-9]+'), '')::numeric, 999999999999) ASC,
+           coalesce(c.normalized_code, '') ASC,
+           lower(c.name) ASC,
+           c.id ASC
+         LIMIT $4",
     )
     .bind(cursor)
     .bind(search)
@@ -166,10 +190,16 @@ pub async fn create(
     request: RequestId,
     Body(input): Body<CreateCustomer>,
 ) -> Result<(StatusCode, Json<CustomerResponse>), Failure> {
+    let existing_codes: Vec<String> =
+        sqlx::query_scalar("SELECT code FROM customers WHERE code IS NOT NULL")
+            .fetch_all(&pool)
+            .await
+            .map_err(|_| request.internal())?;
+    let generated_code = next_customer_code(existing_codes.iter().map(String::as_str));
     let identity = identity(
         request,
         &input.name,
-        input.code.as_deref(),
+        Some(generated_code.as_str()),
         input.address.as_deref(),
     )?;
     let row: CustomerRow = sqlx::query_as(

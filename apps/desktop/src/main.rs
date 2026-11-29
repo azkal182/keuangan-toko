@@ -373,7 +373,12 @@ impl Desktop {
                 };
             }
         } else if !self.form_fields.is_empty() {
-            self.form_active = (self.form_active + 1) % self.form_fields.len();
+            let min_idx = usize::from(matches!(
+                self.active_modal,
+                Some(ActiveModal::NewCustomer | ActiveModal::EditCustomer { .. })
+            ));
+            let next = (self.form_active + 1) % self.form_fields.len();
+            self.form_active = if next < min_idx { min_idx } else { next };
         }
     }
 
@@ -400,8 +405,15 @@ impl Desktop {
                 self.sale_active_field = (self.sale_items.len() + 1, 2);
             }
         } else if !self.form_fields.is_empty() {
-            self.form_active =
-                (self.form_active + self.form_fields.len() - 1) % self.form_fields.len();
+            let min_idx = usize::from(matches!(
+                self.active_modal,
+                Some(ActiveModal::NewCustomer | ActiveModal::EditCustomer { .. })
+            ));
+            if self.form_active <= min_idx {
+                self.form_active = self.form_fields.len() - 1;
+            } else {
+                self.form_active -= 1;
+            }
         }
     }
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
@@ -700,12 +712,17 @@ impl Desktop {
                     .into();
             return;
         }
+        let suggested_code = crate::store::next_customer_code(
+            self.customers_result
+                .as_ref()
+                .and_then(|res| res.as_ref().ok())
+                .into_iter()
+                .flatten()
+                .filter_map(|c| c.code.as_deref()),
+        );
         self.customer_form_initialized = false;
         self.form_fields = vec![
-            (
-                "Kode Pelanggan (Opsional, unik setelah trim/uppercase)",
-                String::new(),
-            ),
+            ("Kode Pelanggan (Ditetapkan Sistem)", suggested_code),
             ("Nama Pelanggan (Wajib)", String::new()),
             ("Alamat Pelanggan (Opsional)", String::new()),
         ];
@@ -735,7 +752,7 @@ impl Desktop {
         self.customer_form_initialized = false;
         self.form_fields = vec![
             (
-                "Kode Pelanggan (Kosongkan untuk menghapus kode)",
+                "Kode Pelanggan (Ditetapkan Sistem)",
                 detail.code.unwrap_or_default(),
             ),
             ("Nama Pelanggan (Wajib)", detail.name),
