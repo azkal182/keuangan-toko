@@ -1,7 +1,7 @@
-import { lazy, Suspense, useCallback, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Lock, User as UserIcon, Store } from "lucide-react";
-import { api, failure, readResult, useResource, type ApiFailure, type Schema } from "./api";
+import { api, failure, onSessionExpired, readResult, useResource, type ApiFailure, type Schema } from "./api";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/ui/card";
@@ -20,6 +20,54 @@ export function App() {
   }, []);
 
   const { state, reload } = useResource(load);
+
+  useEffect(() => {
+    return onSessionExpired(() => {
+      setSignedIn(undefined);
+      setSignedOut(true);
+    });
+  }, []);
+
+  const session = signedIn ?? (state.status === "ready" ? state.data : null);
+  const isAuthenticated = !signedOut && Boolean(session);
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const verifySession = async () => {
+      try {
+        const res = await api.GET("/api/v1/auth/me");
+        if (res.response.status === 401) {
+          setSignedIn(undefined);
+          setSignedOut(true);
+        } else if (res.data?.data) {
+          setSignedIn(res.data.data);
+        }
+      } catch {
+        /* Abaikan gangguan jaringan sementara sampai permintaan berikutnya */
+      }
+    };
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        void verifySession();
+      }
+    };
+
+    window.addEventListener("focus", handleVisibilityOrFocus);
+    document.addEventListener("visibilitychange", handleVisibilityOrFocus);
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void verifySession();
+      }
+    }, 60_000);
+
+    return () => {
+      window.removeEventListener("focus", handleVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
+      window.clearInterval(interval);
+    };
+  }, [isAuthenticated]);
 
   const loginPage = (
     <main className="min-h-screen bg-slate-100/70 flex items-center justify-center p-4">
@@ -62,7 +110,6 @@ export function App() {
   );
 
   if (!signedOut && state.status === "loading") return loginPage;
-  const session = signedIn ?? (state.status === "ready" ? state.data : null);
 
   if (!signedOut && session) {
     return (
@@ -133,7 +180,7 @@ function LoginForm({ onLogin }: { onLogin: (session: Schema["SessionDetails"]) =
       const result = await api.POST("/api/v1/auth/login", {
         body: { username: String(data.get("username")), password: String(data.get("password")) },
       });
-      onLogin(readResult(result).data);
+      onLogin(readResult(result, { ignoreUnauthorized: true }).data);
     } catch (error) {
       setError(failure(error));
     } finally {

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { Calendar, Filter, FileText, ArrowRight, RotateCcw, Printer, Loader2 } from "lucide-react";
-import { api, readResult, useResource, type Schema } from "./api";
+import { api, notifySessionExpired, readResult, useResource, type Schema } from "./api";
 import { ErrorNotice } from "./components/presentation";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
@@ -39,6 +39,10 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
       if (query.to) search.set("to", query.to);
       const url = `/api/v1/customers/${id}/ledger/export-pdf${search.toString() ? `?${search.toString()}` : ""}`;
       const res = await fetch(url, { credentials: "same-origin" });
+      if (res.status === 401) {
+        notifySessionExpired();
+        return;
+      }
       if (!res.ok) {
         throw new Error("Gagal mengunduh berkas PDF tagihan");
       }

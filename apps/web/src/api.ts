@@ -14,12 +14,32 @@ export class ApiFailure extends Error {
   }
 }
 
-export function readResult<T>(result: {
-  data?: T;
-  error?: Schema["ApiError"];
-  response: Response;
-}): T {
+const SESSION_EXPIRED_EVENT = "toko:session-expired";
+
+export function notifySessionExpired() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+  }
+}
+
+export function onSessionExpired(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(SESSION_EXPIRED_EVENT, listener);
+  return () => window.removeEventListener(SESSION_EXPIRED_EVENT, listener);
+}
+
+export function readResult<T>(
+  result: {
+    data?: T;
+    error?: Schema["ApiError"];
+    response: Response;
+  },
+  options?: { ignoreUnauthorized?: boolean },
+): T {
   if (result.data !== undefined) return result.data;
+  if (result.response.status === 401 && !options?.ignoreUnauthorized) {
+    notifySessionExpired();
+  }
   throw new ApiFailure(
     result.error?.error?.message ?? "Permintaan gagal. Coba lagi.",
     result.response.status,
