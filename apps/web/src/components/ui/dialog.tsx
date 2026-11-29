@@ -26,6 +26,13 @@ export function Dialog({
     } else if (!open && dialog.open) {
       dialog.close();
     }
+    if (open) {
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      return () => {
+        document.body.style.overflow = prevOverflow;
+      };
+    }
   }, [open]);
 
   return (
@@ -55,7 +62,7 @@ export function Dialog({
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="max-h-[85vh] sm:max-h-[80vh] overflow-y-auto p-4 sm:p-6">{children}</div>
+        <div className="max-h-[82dvh] sm:max-h-[80vh] overflow-y-auto overscroll-contain p-4 sm:p-6">{children}</div>
       </div>
     </dialog>
   );

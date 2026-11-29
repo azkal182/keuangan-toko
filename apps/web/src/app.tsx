@@ -70,7 +70,7 @@ export function App() {
   }, [isAuthenticated]);
 
   const loginPage = (
-    <main className="min-h-screen bg-slate-100/70 flex items-center justify-center p-4">
+    <main className="min-h-dvh bg-slate-100/70 flex items-center justify-center p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-md">
         <Card className="shadow-lg border-slate-200/90 overflow-hidden">
           <div className="bg-gradient-to-br from-[#0f4c3a] to-[#092e23] p-8 text-white text-center">

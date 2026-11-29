@@ -39,14 +39,17 @@
 * {
   border-color: var(--border);
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
   margin: 0;
   padding: 0;
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--background);
   color: var(--foreground);
+  -webkit-text-size-adjust: 100%;
 }
 
 /* Tabular numbers for all financial values and figures */
@@ -111,20 +114,18 @@ body {
   white-space: nowrap;
 }
 
-/* iOS Safari text zoom prevention: only apply 16px to text inputs on mobile, never touch date or number pickers */
+/* iOS Safari auto-zoom prevention: force 16px on all form controls except date, checkbox, and radio on mobile */
 @media screen and (max-width: 640px) {
-  input[type="text"],
-  input[type="password"],
-  input[type="email"],
-  input[type="search"],
+  input:not([type="date"]):not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  select,
   textarea {
     font-size: 16px !important;
   }
 }
 
-/* Consistent Date Picker Styling across browsers */
+/* Consistent Date Picker Styling across browsers & iOS WebKit */
 input[type="date"] {
-  min-height: 2.25rem;
+  min-height: 2rem;
   font-family: inherit;
   color-scheme: light;
 }

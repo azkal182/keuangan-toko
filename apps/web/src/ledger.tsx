@@ -53,7 +53,31 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
         if (match && match[1]) filename = match[1];
       }
       const blob = await res.blob();
+      const isIOS =
+        /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      if (isIOS && typeof navigator.share === "function" && typeof navigator.canShare === "function") {
+        const pdfFile = new File([blob], filename, { type: "application/pdf" });
+        if (navigator.canShare({ files: [pdfFile] })) {
+          try {
+            await navigator.share({
+              files: [pdfFile],
+              title: filename,
+            });
+            return;
+          } catch (shareErr) {
+            if (shareErr instanceof DOMException && shareErr.name === "AbortError") {
+              return;
+            }
+          }
+        }
+      }
       const blobUrl = URL.createObjectURL(blob);
+      if (isIOS) {
+        window.open(blobUrl, "_blank");
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        return;
+      }
       const link = document.createElement("a");
       link.href = blobUrl;
       link.download = filename;
@@ -113,11 +137,11 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
             }}
             className="flex flex-wrap items-center gap-2"
           >
-            <div className="flex items-center gap-1.5 text-xs">
-              <Calendar className="h-3.5 w-3.5 text-slate-400" />
-              <Input name="from" type="date" aria-label="Dari tanggal" className="h-8 text-xs w-32 font-mono" />
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <Input name="from" type="date" aria-label="Dari tanggal" className="h-8 text-xs w-36 font-mono" />
               <span className="text-slate-400">s/d</span>
-              <Input name="to" type="date" aria-label="Sampai tanggal" className="h-8 text-xs w-32 font-mono" />
+              <Input name="to" type="date" aria-label="Sampai tanggal" className="h-8 text-xs w-36 font-mono" />
             </div>
             <div className="flex items-center gap-2">
               <Button type="submit" variant="secondary" size="sm" className="h-8 text-xs gap-1">
