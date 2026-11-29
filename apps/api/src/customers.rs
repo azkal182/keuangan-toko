@@ -190,16 +190,28 @@ pub async fn create(
     request: RequestId,
     Body(input): Body<CreateCustomer>,
 ) -> Result<(StatusCode, Json<CustomerResponse>), Failure> {
-    let existing_codes: Vec<String> =
-        sqlx::query_scalar("SELECT code FROM customers WHERE code IS NOT NULL")
-            .fetch_all(&pool)
-            .await
-            .map_err(|_| request.internal())?;
-    let generated_code = next_customer_code(existing_codes.iter().map(String::as_str));
+    let provided_code = input
+        .code
+        .as_deref()
+        .map(str::trim)
+        .filter(|c| !c.is_empty());
+    let generated_code = if provided_code.is_none() {
+        let existing_codes: Vec<String> =
+            sqlx::query_scalar("SELECT code FROM customers WHERE code IS NOT NULL")
+                .fetch_all(&pool)
+                .await
+                .map_err(|_| request.internal())?;
+        Some(next_customer_code(
+            existing_codes.iter().map(String::as_str),
+        ))
+    } else {
+        None
+    };
+    let effective_code = provided_code.or(generated_code.as_deref());
     let identity = identity(
         request,
         &input.name,
-        Some(generated_code.as_str()),
+        effective_code,
         input.address.as_deref(),
     )?;
     let row: CustomerRow = sqlx::query_as(
