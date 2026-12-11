@@ -50,6 +50,7 @@ function unpackCustomer(value: CustomerSummary | Schema["Customer"]) {
     return {
       customer: value.customer,
       outstanding: value.outstanding_idr,
+      credit: value.customer_credit_idr,
       aging: [
         value.days_0_15_idr,
         value.days_16_30_idr,
@@ -60,7 +61,13 @@ function unpackCustomer(value: CustomerSummary | Schema["Customer"]) {
       exceptions: BigInt(value.unknown_date_idr) + BigInt(value.future_date_idr),
     };
   }
-  return { customer: value, outstanding: undefined, aging: undefined, exceptions: undefined };
+  return {
+    customer: value,
+    outstanding: undefined,
+    credit: undefined,
+    aging: undefined,
+    exceptions: undefined,
+  };
 }
 
 export function CustomerWorkspace({
@@ -424,17 +431,17 @@ function CustomerList({ onSelect, revision }: { onSelect: (id: string) => void; 
                     <th scope="col" className="p-3.5 text-right min-w-[8rem] text-rose-700 font-bold">
                       &gt;60 Hari
                     </th>
-                    <th scope="col" className="p-3.5 pr-6 text-right min-w-[8rem] text-purple-700">
-                      Perlu Ditinjau
+                    <th scope="col" className="p-3.5 pr-6 text-right min-w-[8rem] text-emerald-700">
+                      Saldo Kredit
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {items.map((item) => {
-                    const { customer, outstanding, aging, exceptions } = unpackCustomer(
+                    const { customer, outstanding, credit, aging, exceptions } = unpackCustomer(
                       item as CustomerSummary | Schema["Customer"],
                     );
-                    const isCritical = aging?.[4] && BigInt(aging[4]) > 0n;
+                    const hasCredit = credit !== undefined && BigInt(credit) > 0n;
 
                     return (
                       <tr
@@ -461,7 +468,15 @@ function CustomerList({ onSelect, revision }: { onSelect: (id: string) => void; 
                         </td>
 
                         <td className="p-3.5 text-right font-mono font-bold text-slate-900 text-sm">
-                          {outstanding === undefined ? "—" : formatRupiah(outstanding)}
+                          <div>{outstanding === undefined ? "—" : formatRupiah(outstanding)}</div>
+                          {exceptions !== undefined && exceptions > 0n && (
+                            <div
+                              className="text-[10px] font-medium text-purple-700 mt-0.5 whitespace-nowrap"
+                              title="Nominal piutang dengan tanggal transaksi tidak diketahui atau berada di masa depan"
+                            >
+                              +{formatRupiah(exceptions.toString())} perlu ditinjau
+                            </div>
+                          )}
                         </td>
 
                         {aging?.map((amount, idx) => {
@@ -487,18 +502,16 @@ function CustomerList({ onSelect, revision }: { onSelect: (id: string) => void; 
                           );
                         })}
 
-                        {aging && (
-                          <td
-                            className={`p-3.5 pr-6 text-right font-mono text-xs tabular-nums ${
-                              exceptions && exceptions > 0n
-                                ? "font-semibold text-purple-700 bg-purple-50/30"
-                                : "text-slate-400"
-                            }`}
-                            title="Nominal piutang dengan tanggal transaksi tidak diketahui atau berada di masa depan"
-                          >
-                            {formatRupiah(exceptions!.toString())}
-                          </td>
-                        )}
+                        <td
+                          className={`p-3.5 pr-6 text-right font-mono text-xs tabular-nums ${
+                            hasCredit
+                              ? "font-semibold text-emerald-700 bg-emerald-50/40"
+                              : "text-slate-400"
+                          }`}
+                          title="Saldo kredit / deposit pelanggan yang belum teralokasi"
+                        >
+                          {credit === undefined ? "—" : formatRupiah(credit)}
+                        </td>
                       </tr>
                     );
                   })}
