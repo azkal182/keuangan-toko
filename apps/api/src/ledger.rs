@@ -178,19 +178,20 @@ pub async fn list(
          SELECT e.id, e.entry_type, e.source_id, EXISTS(SELECT 1 FROM transaction_reversals tr WHERE tr.original_entry_id=e.id) AS is_reversed, e.effective_date, coalesce(s.reference_no, p.reference) AS reference, coalesce(e.description,item.description,p.note) AS description,
                 coalesce(e.quantity,item.quantity::text) AS quantity, coalesce(e.unit_price_idr,item.unit_price_idr)::text AS unit_price_idr,
                 e.debit_idr::text, e.credit_idr::text,
-                CASE WHEN e.debit_idr > 0 THEN coalesce(debit_alloc.amount,0)::text
-                     WHEN e.entry_type='legacy_payment' THEN coalesce(legacy_payment_alloc.amount,0)::text
-                     ELSE coalesce(payment_alloc.amount,0)::text END AS allocated_idr,
+                CASE WHEN e.entry_type IN ('credit_sale','legacy_debit') AND e.debit_idr > 0 AND NOT EXISTS(SELECT 1 FROM transaction_reversals tr WHERE tr.original_entry_id=e.id) AND (e.entry_type <> 'credit_sale' OR s.status = 'posted') THEN coalesce(debit_alloc.amount,0)::text
+                     WHEN e.entry_type='legacy_payment' AND NOT EXISTS(SELECT 1 FROM transaction_reversals tr WHERE tr.original_entry_id=e.id) THEN coalesce(legacy_payment_alloc.amount,0)::text
+                     WHEN e.entry_type='payment' AND p.status = 'posted' THEN coalesce(payment_alloc.amount,0)::text
+                     ELSE '0' END AS allocated_idr,
                 e.balance::text AS running_balance_idr,
-                CASE WHEN e.debit_idr > 0 THEN greatest(e.debit_idr::numeric-coalesce(debit_alloc.amount,0),0)::text ELSE '0' END AS remaining_idr,
-                CASE WHEN e.debit_idr > 0 AND (e.debit_idr::numeric - coalesce(debit_alloc.amount,0)) > 0 AND e.effective_date IS NOT NULL THEN ((now() AT TIME ZONE 'Asia/Jakarta')::date-e.effective_date)::int END AS age_days,
-                CASE WHEN e.debit_idr > 0 THEN
+                CASE WHEN e.entry_type IN ('credit_sale','legacy_debit') AND e.debit_idr > 0 AND NOT EXISTS(SELECT 1 FROM transaction_reversals tr WHERE tr.original_entry_id=e.id) AND (e.entry_type <> 'credit_sale' OR s.status = 'posted') THEN greatest(e.debit_idr::numeric-coalesce(debit_alloc.amount,0),0)::text ELSE '0' END AS remaining_idr,
+                CASE WHEN e.entry_type IN ('credit_sale','legacy_debit') AND e.debit_idr > 0 AND NOT EXISTS(SELECT 1 FROM transaction_reversals tr WHERE tr.original_entry_id=e.id) AND (e.entry_type <> 'credit_sale' OR s.status = 'posted') AND (e.debit_idr::numeric - coalesce(debit_alloc.amount,0)) > 0 AND e.effective_date IS NOT NULL THEN ((now() AT TIME ZONE 'Asia/Jakarta')::date-e.effective_date)::int END AS age_days,
+                CASE WHEN e.entry_type IN ('credit_sale','legacy_debit') AND e.debit_idr > 0 AND NOT EXISTS(SELECT 1 FROM transaction_reversals tr WHERE tr.original_entry_id=e.id) AND (e.entry_type <> 'credit_sale' OR s.status = 'posted') THEN
                     CASE WHEN debit_alloc.amount = 0 THEN 'unallocated'
                           WHEN debit_alloc.amount = e.debit_idr THEN 'allocated' ELSE 'partially_allocated' END
-                     WHEN p.status = 'posted' THEN
+                     WHEN e.entry_type='payment' AND p.status = 'posted' THEN
                      CASE WHEN payment_alloc.amount = 0 THEN 'unallocated'
                           WHEN payment_alloc.amount = p.amount_idr THEN 'allocated' ELSE 'partially_allocated' END
-                     WHEN e.entry_type='legacy_payment' THEN
+                     WHEN e.entry_type='legacy_payment' AND NOT EXISTS(SELECT 1 FROM transaction_reversals tr WHERE tr.original_entry_id=e.id) THEN
                      CASE WHEN legacy_payment_alloc.amount = 0 THEN 'unallocated'
                           WHEN legacy_payment_alloc.amount = e.credit_idr THEN 'allocated' ELSE 'partially_allocated' END
                 END AS allocation_status

@@ -841,7 +841,16 @@ function CustomerDetail({
         </div>
 
         <TabsContent value="ledger">
-          <Ledger id={id} />
+          <Ledger
+            id={id}
+            csrf={csrf}
+            canReverse={canMerge}
+            onChanged={() => {
+              reload();
+              onDataChanged();
+              onNotice?.("Transaksi berhasil dibalik.");
+            }}
+          />
         </TabsContent>
 
         <TabsContent value="payments">
@@ -849,6 +858,7 @@ function CustomerDetail({
             customer={customer}
             csrf={csrf}
             canWrite={canWrite}
+            canReverse={canMerge}
             onChanged={() => {
               reload();
               onDataChanged();

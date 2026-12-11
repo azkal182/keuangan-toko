@@ -1,10 +1,16 @@
-﻿# Status Proyek — Keuangan Toko
+# Status Proyek — Keuangan Toko
 
-**Diperbarui:** 28 November 2026
+**Diperbarui:** 11 Desember 2026
 **Repo kerja:** `D:\azka\keuangan-toko` — dipilih pengguna.
 **Sumber status:** bukti dokumen dan pemeriksaan filesystem/git; bukan klaim aplikasi berjalan.
 
 ## Ringkasan
+
+- **Perbaikan Koreksi / Pembalikan Transaksi Web & Backend (PH-07, 11 Desember 2026):**
+  - Backend Buku Piutang (`apps/api/src/ledger.rs`): baris debit yang sudah dibalik (`is_reversed`) serta baris kontra `reversal` kini menghasilkan `allocated_idr = 0`, `remaining_idr = 0`, `age_days = NULL`, dan `allocation_status = NULL` sehingga tidak tampil sebagai tagihan belum lunas.
+  - Backend Reversal (`apps/api/src/transactions.rs`): pembalikan `credit_sale` dan `legacy_debit` kini otomatis membalik alokasi aktif (`payment_allocations` dan `legacy_credit_allocations`) dengan audit `reversed_by`/`reversal_reason`, lalu menjalankan `payments::auto_apply_credits` agar pembayaran/deposit yang terbebas langsung terserap FIFO ke debit terbuka lain atau kembali menjadi saldo kredit pelanggan. Pembalikan pembayaran juga memicu `auto_apply_credits` bila ada saldo kredit lain.
+  - Antarmuka Web (`apps/web/src/corrections.tsx`, `apps/web/src/ledger.tsx`, `apps/web/src/payments.tsx`, `apps/web/src/customers.tsx`): mengaktifkan kembali tombol **Balik** khusus role `Owner` di tabel Buku Piutang (dengan pemetaan ID yang tepat: `entry.id` untuk `legacy_*`, `entry.source_id` untuk `credit_sale`/`payment`) dan di Riwayat Pembayaran, serta menyembunyikan status Lunas/Sisa/Umur pada baris `reversal` dan `is_reversed`.
+  - Verifikasi: `cargo fmt --all -- --check`, `cargo clippy --workspace --exclude toko-desktop --all-targets --all-features --locked -- -D warnings`, `cargo test --workspace --exclude toko-desktop --locked` (10 unit test), `pnpm typecheck`, `pnpm build`, dan `pnpm api:check` berhasil. Suite integrasi PostgreSQL (`postgres_foundation`) belum dijalankan di lingkungan ini karena tidak ada instance `TEST_DATABASE_URL` aktif.
 
 - **Build Installer Release Beta 4 Desktop (28 November 2026):**
   - Executable profil release `target\release\toko-desktop.exe` dan paket installer `dist\desktop\Piutang-Reza-Putra-Setup-0.1.0-beta.4.exe` (10.360.252 bytes) berhasil dibangun secara penuh menggunakan `build-installer.ps1` dan Inno Setup Compiler 6.7.3.

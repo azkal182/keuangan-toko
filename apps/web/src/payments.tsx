@@ -7,6 +7,7 @@ import { Input } from "./components/ui/input";
 import { Badge } from "./components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "./components/ui/card";
 import { MoneyDisplay } from "./components/money-display";
+import { ReverseTransactionAction } from "./corrections";
 import { formatRupiah } from "./money";
 
 type Customer = Schema["Customer"];
@@ -29,11 +30,13 @@ export function PaymentsPanel({
   customer,
   csrf,
   canWrite,
+  canReverse = false,
   onChanged,
 }: {
   customer: Customer;
   csrf: string;
   canWrite: boolean;
+  canReverse?: boolean;
   onChanged: () => void;
 }) {
   const [creating, setCreating] = useState(false);
@@ -128,8 +131,20 @@ export function PaymentsPanel({
                           <Badge variant="outline" className="font-mono text-xs">
                             {payment.method === "cash" ? "Tunai" : "Transfer Bank"}
                           </Badge>
-                          <Badge variant={payment.status === "posted" ? "success" : "secondary"}>
-                            {payment.status}
+                          <Badge
+                            variant={
+                              payment.status === "posted"
+                                ? "success"
+                                : payment.status === "reversed"
+                                  ? "destructive"
+                                  : "secondary"
+                            }
+                          >
+                            {payment.status === "posted"
+                              ? "Tercatat"
+                              : payment.status === "reversed"
+                                ? "Dibalik"
+                                : payment.status}
                           </Badge>
                         </div>
 
@@ -161,17 +176,32 @@ export function PaymentsPanel({
                           </div>
                         )}
 
-                        {canWrite && hasCredit && (
-                          <CreditApplication
-                            customer={customer}
-                            payment={payment}
-                            csrf={csrf}
-                            onApplied={() => {
-                              reload();
-                              onChanged();
-                            }}
-                          />
-                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {canWrite && payment.status === "posted" && hasCredit && (
+                            <CreditApplication
+                              customer={customer}
+                              payment={payment}
+                              csrf={csrf}
+                              onApplied={() => {
+                                reload();
+                                onChanged();
+                              }}
+                            />
+                          )}
+
+                          {canReverse && payment.status === "posted" && (
+                            <ReverseTransactionAction
+                              id={payment.id}
+                              csrf={csrf}
+                              compact
+                              summary={`Pembayaran ${payment.method === "cash" ? "Tunai" : "Transfer Bank"} (${payment.received_date}) — ${formatRupiah(payment.amount_idr)}`}
+                              onChanged={() => {
+                                reload();
+                                onChanged();
+                              }}
+                            />
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -185,6 +215,12 @@ export function PaymentsPanel({
   );
 }
 
+function formatThousandsIdr(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (!digits) return "";
+  return BigInt(digits).toLocaleString("id-ID");
+}
+
 function PaymentForm({
   customer,
   csrf,
@@ -196,6 +232,7 @@ function PaymentForm({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  const [amountDigits, setAmountDigits] = useState("");
   const [review, setReview] = useState<Schema["CreatePayment"]>();
   const [error, setError] = useState<ApiFailure>();
   const [pending, setPending] = useState(false);
@@ -204,9 +241,10 @@ function PaymentForm({
   function prepare(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
+    const cleanAmount = amountDigits.replace(/\D/g, "");
     const data: Schema["CreatePayment"] = {
       customer_id: customer.id,
-      amount_idr: String(values.get("amount_idr")),
+      amount_idr: cleanAmount,
       received_date: String(values.get("received_date") ?? "").trim(),
       method: String(values.get("method")) as Schema["PaymentMethod"],
       reference: String(values.get("reference")) || null,
@@ -273,9 +311,10 @@ function PaymentForm({
                 id="pay-amount"
                 name="amount_idr"
                 inputMode="numeric"
-                pattern="[0-9]+"
                 required
-                placeholder="contoh: 500000"
+                value={formatThousandsIdr(amountDigits)}
+                onChange={(e) => setAmountDigits(e.target.value.replace(/\D/g, ""))}
+                placeholder="contoh: 500.000"
                 className="text-xs font-mono font-bold"
               />
             </div>
@@ -454,6 +493,7 @@ function CreditApplicationForm({
   onCancel: () => void;
   onApplied: () => void;
 }) {
+  const [amountDigits, setAmountDigits] = useState("");
   const [error, setError] = useState<ApiFailure>();
   const [pending, setPending] = useState(false);
   const attempt = useRef<{ fingerprint: string; key: string } | undefined>(undefined);
@@ -483,10 +523,15 @@ function CreditApplicationForm({
   async function apply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
+    const cleanAmount = amountDigits.replace(/\D/g, "");
+    if (!/^\d+$/.test(cleanAmount) || BigInt(cleanAmount) <= 0n) {
+      setError(new ApiFailure("Nominal alokasi harus berupa bilangan rupiah bulat lebih dari nol.", 422));
+      return;
+    }
     const body = {
       payment_id: payment.id,
       debit_entry_id: String(values.get("debit_entry_id")),
-      amount_idr: String(values.get("amount_idr")),
+      amount_idr: cleanAmount,
       reason: String(values.get("reason")),
     };
     const fingerprint = JSON.stringify(body);
@@ -561,10 +606,10 @@ function CreditApplicationForm({
           id="apply-amount"
           name="amount_idr"
           inputMode="numeric"
-          pattern="[0-9]+"
-          max={payment.unallocated_idr}
           required
-          placeholder={payment.unallocated_idr}
+          value={formatThousandsIdr(amountDigits)}
+          onChange={(e) => setAmountDigits(e.target.value.replace(/\D/g, ""))}
+          placeholder={formatThousandsIdr(payment.unallocated_idr)}
           className="text-xs font-mono font-bold"
         />
       </div>

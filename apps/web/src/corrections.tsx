@@ -11,10 +11,14 @@ export function ReverseTransactionAction({
   id,
   csrf,
   onChanged,
+  compact = false,
+  summary,
 }: {
   id: string;
   csrf: string;
   onChanged: () => void;
+  compact?: boolean;
+  summary?: string;
 }) {
   const [reason, setReason] = useState("");
   const [error, setError] = useState<string>();
@@ -55,24 +59,47 @@ export function ReverseTransactionAction({
           setError(undefined);
           setOpen(true);
         }}
-        className="gap-1.5 text-xs text-rose-700 border-rose-200 hover:bg-rose-50"
+        title="Balik / koreksi transaksi ini"
+        className={
+          compact
+            ? "h-7 px-2 gap-1 text-[11px] text-rose-700 border-rose-200 hover:bg-rose-50 whitespace-nowrap"
+            : "gap-1.5 text-xs text-rose-700 border-rose-200 hover:bg-rose-50"
+        }
       >
         <RotateCcw className="h-3 w-3" />
-        <span>Koreksi / Pembalikan</span>
+        <span>{compact ? "Balik" : "Koreksi / Pembalikan"}</span>
       </Button>
 
-      <Dialog open={open} onOpenChange={setOpen} title="Balik Transaksi Historis (Reversal)">
-        <form className="space-y-4" onSubmit={submit}>
-          <div className="p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-900">
-            <strong>Peringatan Pemilik:</strong> Pembalikan transaksi bersifat permanen dan akan langsung menyesuaikan saldo buku piutang pelanggan dengan mencatat entri kontra audit.
+      <Dialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Balik Transaksi (Reversal)"
+        maxWidth="max-w-lg"
+      >
+        <form className="space-y-4 text-left whitespace-normal" onSubmit={submit}>
+          <div className="p-3.5 rounded-xl border border-rose-200 bg-rose-50 text-xs text-rose-900 leading-relaxed space-y-2">
+            <p className="break-words">
+              <strong className="font-semibold">Peringatan Pemilik:</strong> Pembalikan transaksi bersifat permanen, mencatat entri kontra audit di buku piutang, dan menyesuaikan ulang alokasi pembayaran/deposit secara otomatis.
+            </p>
+            {summary && (
+              <div className="pt-2 border-t border-rose-200/80 text-rose-950 break-words">
+                <span className="text-[11px] uppercase tracking-wide text-rose-700 font-semibold block">
+                  Transaksi yang dibalik
+                </span>
+                <span className="font-semibold">{summary}</span>
+              </div>
+            )}
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-slate-700" htmlFor="rev-reason">
+            <label
+              className="block text-xs font-semibold text-slate-700"
+              htmlFor={`rev-reason-${id}`}
+            >
               Alasan Pembalikan Transaksi <span className="text-rose-600">*</span>
             </label>
             <Input
-              id="rev-reason"
+              id={`rev-reason-${id}`}
               required
               maxLength={1000}
               value={reason}
@@ -84,8 +111,14 @@ export function ReverseTransactionAction({
 
           {error && <ErrorNotice message={error} />}
 
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <Button variant="outline" size="sm" disabled={pending} onClick={() => setOpen(false)}>
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={pending}
+              onClick={() => setOpen(false)}
+            >
               Batal
             </Button>
             <Button type="submit" variant="destructive" size="sm" disabled={pending}>
@@ -250,7 +283,13 @@ export function ReallocatePaymentAction({
             >
               <option value="">Jadikan Saldo Kredit Pelanggan (Tidak Dialokasikan)</option>
               {ledger.state.data.data.entries
-                .filter((entry) => BigInt(entry.debit_idr) > 0n && entry.allocation_status !== "allocated")
+                .filter(
+                  (entry) =>
+                    BigInt(entry.debit_idr) > 0n &&
+                    !entry.is_reversed &&
+                    entry.entry_type !== "reversal" &&
+                    entry.allocation_status !== "allocated",
+                )
                 .map((entry) => (
                   <option key={entry.id} value={entry.id}>
                     {entry.effective_date ?? "Tgl Tidak Diketahui"} • {entry.entry_type} • {formatRupiah(entry.debit_idr)}

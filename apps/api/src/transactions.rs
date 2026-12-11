@@ -100,15 +100,10 @@ pub async fn reverse(
             .bind(&source_type).bind(id).bind(customer_id).fetch_optional(&mut *tx).await.map_err(|_|request.internal())?.ok_or_else(||request.error(StatusCode::NOT_FOUND,"NOT_FOUND","Transaksi ledger tidak ditemukan"))?
     };
     if source_type == "credit_sale" || source_type == "legacy_debit" {
-        let allocated: i64=sqlx::query_scalar("SELECT ((SELECT coalesce(sum(amount_idr),0) FROM payment_allocations WHERE debit_entry_id=$1 AND status='active')+(SELECT coalesce(sum(amount_idr),0) FROM legacy_credit_allocations WHERE debit_entry_id=$1 AND status='active'))::bigint")
-            .bind(original.0).fetch_one(&mut *tx).await.map_err(|_|request.internal())?;
-        if allocated > 0 {
-            return Err(request.error(
-                StatusCode::CONFLICT,
-                "ACTIVE_ALLOCATIONS_EXIST",
-                "Alihkan alokasi aktif sebelum membalik penjualan",
-            ));
-        }
+        sqlx::query("UPDATE payment_allocations SET status='reversed',reversed_by=$2,reversal_reason=$3 WHERE debit_entry_id=$1 AND status='active'")
+            .bind(original.0).bind(session.user_id).bind(reason).execute(&mut *tx).await.map_err(|_|request.internal())?;
+        sqlx::query("UPDATE legacy_credit_allocations SET status='reversed',reversed_by=$2,reversal_reason=$3 WHERE debit_entry_id=$1 AND status='active'")
+            .bind(original.0).bind(session.user_id).bind(reason).execute(&mut *tx).await.map_err(|_|request.internal())?;
     } else if source_type == "payment" {
         sqlx::query("UPDATE payment_allocations SET status='reversed',reversed_by=$2,reversal_reason=$3 WHERE payment_id=$1 AND status='active'")
             .bind(id).bind(session.user_id).bind(reason).execute(&mut *tx).await.map_err(|_|request.internal())?;
@@ -135,6 +130,7 @@ pub async fn reverse(
     sqlx::query("INSERT INTO transaction_reversals(id,original_entry_id,reversal_entry_id,source_type,source_id,reversed_by,reason,request_id,reversed_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
         .bind(reversal_id).bind(original.0).bind(reversal_entry).bind(&source_type).bind(id).bind(session.user_id).bind(reason).bind(request.0).bind(reversed_at)
         .execute(&mut *tx).await.map_err(|_|request.internal())?;
+    crate::payments::auto_apply_credits(&mut tx, customer_id, session.user_id, request).await?;
     sqlx::query("INSERT INTO audit_events(id,actor_id,action,entity_type,entity_id,reason,request_id,metadata) VALUES($1,$2,'transaction.reverse',$3,$4,$5,$6,jsonb_build_object('original_entry_id',$7::uuid,'reversal_entry_id',$8::uuid))")
         .bind(Uuid::new_v4()).bind(session.user_id).bind(&source_type).bind(id).bind(reason).bind(request.0).bind(original.0).bind(reversal_entry).execute(&mut *tx).await.map_err(|_|request.internal())?;
     let response = serde_json::to_value(ReversalResponse {

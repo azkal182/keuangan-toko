@@ -7,6 +7,7 @@ import { Input } from "./components/ui/input";
 import { Badge } from "./components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "./components/ui/card";
 import { MoneyDisplay } from "./components/money-display";
+import { ReverseTransactionAction } from "./corrections";
 import { formatRupiah, formatAccountingRupiah, formatQuantity } from "./money";
 
 const businessDate = new Intl.DateTimeFormat("id-ID", {
@@ -25,7 +26,20 @@ const entryLabels: Record<string, string> = {
   reversal: "Pembalikan",
 };
 
-export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) => void }) {
+export function Ledger({
+  id,
+  csrf,
+  canReverse = false,
+  openSale,
+  onChanged,
+}: {
+  id: string;
+  csrf?: string;
+  canReverse?: boolean;
+  openSale?: (id: string) => void;
+  onChanged?: () => void;
+}) {
+  const showActions = Boolean(canReverse && csrf);
   const [query, setQuery] = useState<{ from?: string; to?: string; cursors: string[] }>({ cursors: [] });
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [isExporting, setIsExporting] = useState(false);
@@ -281,18 +295,35 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
                       <th scope="colgroup" colSpan={3} className="p-2 text-center border-l border-slate-200/80 bg-slate-100/80">
                         Keterangan (Status Alokasi & Umur)
                       </th>
+                      {showActions && (
+                        <th scope="col" rowSpan={2} className="p-3 pr-6 text-center border-l border-slate-200/80 bg-slate-50">
+                          Aksi
+                        </th>
+                      )}
                     </tr>
                     <tr className="border-b border-slate-200 bg-slate-50/60 text-slate-500 text-[10px]">
                       <th scope="col" className="p-2 text-center border-l border-slate-200/80 min-w-[5rem]">Lunas</th>
                       <th scope="col" className="p-2 text-right min-w-[6.5rem]">Sisa</th>
-                      <th scope="col" className="p-2 pr-6 text-right min-w-[6.5rem]">Umur Piutang</th>
+                      <th scope="col" className={`p-2 text-right min-w-[6.5rem] ${showActions ? "" : "pr-6"}`}>Umur Piutang</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {displayEntries.map((entry) => {
                       const isDebit = entry.debit_idr !== "0";
                       const isCredit = entry.credit_idr !== "0";
+                      const isReversalEntry = entry.entry_type === "reversal";
+                      const isActiveDebit = isDebit && !isReversalEntry && !entry.is_reversed;
                       const isFullySettled = BigInt(entry.remaining_idr) === 0n;
+                      const canReverseRow = showActions && !entry.is_reversed && !isReversalEntry;
+                      const reverseTargetId =
+                        entry.entry_type === "legacy_debit" || entry.entry_type === "legacy_payment"
+                          ? entry.id
+                          : entry.source_id;
+                      const entryLabel = entry.description ?? entryLabels[entry.entry_type] ?? entry.entry_type;
+                      const entryAmount = isDebit ? formatRupiah(entry.debit_idr) : formatRupiah(entry.credit_idr);
+                      const entryDate = entry.effective_date
+                        ? businessDate.format(new Date(entry.effective_date))
+                        : "Tgl Tidak Diketahui";
 
                       return (
                         <tr key={entry.id} className="hover:bg-slate-50/80 transition-colors">
@@ -348,7 +379,7 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
 
                           {/* Kolom Lunas (Status) - Persis seperti Excel Gambar 1 */}
                           <td className="p-3 text-center border-l border-slate-100">
-                            {!isDebit ? (
+                            {!isActiveDebit ? (
                               <span className="text-slate-400">—</span>
                             ) : isFullySettled ? (
                               <span className="inline-flex items-center text-cyan-800 font-semibold text-[10px] bg-cyan-50 px-2.5 py-0.5 rounded-md border border-cyan-200 shadow-2xs">
@@ -363,7 +394,7 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
 
                           {/* Kolom Sisa - Persis seperti Excel Gambar 1 */}
                           <td className="p-3 text-right font-mono tabular-nums">
-                            {!isDebit || isFullySettled ? (
+                            {!isActiveDebit || isFullySettled ? (
                               <span className="text-slate-400">—</span>
                             ) : (
                               <span className="font-bold text-rose-700">{formatRupiah(entry.remaining_idr)}</span>
@@ -371,8 +402,8 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
                           </td>
 
                           {/* Kolom Umur Piutang - Persis seperti Excel Gambar 1 */}
-                          <td className="p-3 pr-6 text-right font-mono text-[11px] whitespace-nowrap">
-                            {!isDebit || isFullySettled ? (
+                          <td className={`p-3 text-right font-mono text-[11px] whitespace-nowrap ${showActions ? "" : "pr-6"}`}>
+                            {!isActiveDebit || isFullySettled ? (
                               <span className="text-slate-400">—</span>
                             ) : entry.age_days == null ? (
                               <span className="text-purple-700">Tgl tidak diketahui</span>
@@ -386,6 +417,25 @@ export function Ledger({ id, openSale }: { id: string; openSale?: (id: string) =
                               <span className="text-slate-700 font-medium">{entry.age_days} hari</span>
                             )}
                           </td>
+
+                          {showActions && (
+                            <td className="p-3 pr-6 text-center border-l border-slate-100 whitespace-nowrap">
+                              {canReverseRow && csrf ? (
+                                <ReverseTransactionAction
+                                  id={reverseTargetId}
+                                  csrf={csrf}
+                                  compact
+                                  summary={`${entryLabel} (${entryDate}) — ${entryAmount}`}
+                                  onChanged={() => {
+                                    reload();
+                                    onChanged?.();
+                                  }}
+                                />
+                              ) : (
+                                <span className="text-slate-300">—</span>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       );
                     })}

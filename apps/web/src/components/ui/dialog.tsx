@@ -39,7 +39,7 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-label={title}
-      className="m-auto fixed inset-0 z-50 p-0 rounded-2xl bg-transparent outline-none max-w-full"
+      className="m-auto fixed inset-0 z-50 p-0 rounded-2xl bg-transparent outline-none max-w-full whitespace-normal text-left"
       onClick={(e) => {
         if (e.target === ref.current) {
           onOpenChange(false);
