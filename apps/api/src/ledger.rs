@@ -96,6 +96,8 @@ struct LedgerRow {
     age_days: Option<i32>,
     allocation_status: Option<String>,
     running_balance_idr: String,
+    reversal_reason: Option<String>,
+    reversed_effective_date: Option<NaiveDate>,
 }
 
 impl From<LedgerRow> for LedgerEntry {
@@ -117,6 +119,8 @@ impl From<LedgerRow> for LedgerEntry {
             age_days: row.age_days,
             allocation_status: row.allocation_status,
             running_balance_idr: row.running_balance_idr,
+            reversal_reason: row.reversal_reason,
+            reversed_effective_date: row.reversed_effective_date,
         }
     }
 }
@@ -194,8 +198,13 @@ pub async fn list(
                      WHEN e.entry_type='legacy_payment' AND NOT EXISTS(SELECT 1 FROM transaction_reversals tr WHERE tr.original_entry_id=e.id) THEN
                      CASE WHEN legacy_payment_alloc.amount = 0 THEN 'unallocated'
                           WHEN legacy_payment_alloc.amount = e.credit_idr THEN 'allocated' ELSE 'partially_allocated' END
-                END AS allocation_status
+                END AS allocation_status,
+                coalesce(tr_orig.reason, tr_rev.reason) AS reversal_reason,
+                orig_e.effective_date AS reversed_effective_date
          FROM page e
+         LEFT JOIN transaction_reversals tr_orig ON tr_orig.original_entry_id = e.id
+         LEFT JOIN transaction_reversals tr_rev ON tr_rev.reversal_entry_id = e.id
+         LEFT JOIN receivable_entries orig_e ON orig_e.id = tr_rev.original_entry_id
          LEFT JOIN payments p ON p.id = e.source_id AND p.customer_id = $1 AND e.entry_type IN ('payment','legacy_payment')
          LEFT JOIN credit_sales s ON s.id = e.source_id AND s.customer_id = $1 AND e.entry_type = 'credit_sale'
          LEFT JOIN LATERAL (

@@ -809,6 +809,9 @@ export interface components {
             quantity: string | null;
             reference: string | null;
             remaining_idr: string;
+            reversal_reason: string | null;
+            /** Format: date */
+            reversed_effective_date: string | null;
             running_balance_idr: string;
             /** Format: uuid */
             source_id: string;
@@ -902,6 +905,7 @@ export interface components {
             /** Format: date */
             received_date: string;
             reference?: string | null;
+            reversal_reason?: string | null;
             status: string;
             unallocated_idr: string;
             /** Format: int32 */

@@ -26,18 +26,20 @@ type DebitRow = (
     i64,
     i64,
 );
-type PaymentRow = (
-    Uuid,
-    i64,
-    NaiveDate,
-    String,
-    Option<String>,
-    Option<String>,
-    String,
-    DateTime<Utc>,
-    i64,
-    i32,
-);
+#[derive(sqlx::FromRow)]
+struct PaymentRow {
+    customer_id: Uuid,
+    amount_idr: i64,
+    received_date: NaiveDate,
+    method: String,
+    reference: Option<String>,
+    note: Option<String>,
+    status: String,
+    reversal_reason: Option<String>,
+    posted_at: DateTime<Utc>,
+    allocated: i64,
+    version: i32,
+}
 
 use crate::{
     auth::Session,
@@ -462,11 +464,16 @@ async fn detail(
     id: Uuid,
     request: RequestId,
 ) -> Result<PaymentDetail, Failure> {
-    let (customer_id,amount,received_date,method,reference,note,status,posted_at,allocated,version):PaymentRow=sqlx::query_as(
-        "SELECT p.customer_id,p.amount_idr,p.received_date,p.method,p.reference,p.note,p.status,p.posted_at,
-         coalesce((SELECT sum(a.amount_idr) FROM payment_allocations a WHERE a.payment_id=p.id AND a.status='active'),0)::bigint,p.version
-         FROM payments p WHERE p.id=$1"
-    ).bind(id).fetch_optional(&mut **tx).await.map_err(|_|request.internal())?.ok_or_else(||request.error(StatusCode::NOT_FOUND,"NOT_FOUND","Pembayaran tidak ditemukan"))?;
+    let row: PaymentRow = sqlx::query_as(
+        "SELECT p.customer_id, p.amount_idr, p.received_date, p.method, p.reference, p.note, p.status, p.reversal_reason, p.posted_at,
+         coalesce((SELECT sum(a.amount_idr) FROM payment_allocations a WHERE a.payment_id=p.id AND a.status='active'),0)::bigint AS allocated, p.version
+         FROM payments p WHERE p.id=$1",
+    )
+    .bind(id)
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(|_| request.internal())?
+    .ok_or_else(|| request.error(StatusCode::NOT_FOUND, "NOT_FOUND", "Pembayaran tidak ditemukan"))?;
     let rows: Vec<(Uuid, i64)> = sqlx::query_as(
         "SELECT a.debit_entry_id,a.amount_idr
          FROM payment_allocations a
@@ -486,24 +493,25 @@ async fn detail(
             amount_idr: amount_idr.to_string(),
         })
         .collect();
-    let method = match method.as_str() {
+    let method = match row.method.as_str() {
         "cash" => PaymentMethod::Cash,
         "bank_transfer" => PaymentMethod::BankTransfer,
         _ => return Err(request.internal()),
     };
     Ok(PaymentDetail {
         id,
-        customer_id,
-        amount_idr: amount.to_string(),
-        received_date,
+        customer_id: row.customer_id,
+        amount_idr: row.amount_idr.to_string(),
+        received_date: row.received_date,
         method,
-        reference,
-        note,
-        status,
-        version,
-        posted_at,
+        reference: row.reference,
+        note: row.note,
+        status: row.status,
+        reversal_reason: row.reversal_reason,
+        version: row.version,
+        posted_at: row.posted_at,
         allocations,
-        unallocated_idr: (amount - allocated).to_string(),
+        unallocated_idr: (row.amount_idr - row.allocated).to_string(),
     })
 }
 

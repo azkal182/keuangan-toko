@@ -354,6 +354,21 @@ export function Ledger({
                                   Dibalik (Reversed)
                                 </Badge>
                               )}
+                              {isReversalEntry && (
+                                <span className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                                  Ref. transaksi tgl{" "}
+                                  <strong className="font-mono text-slate-700">
+                                    {entry.reversed_effective_date
+                                      ? businessDate.format(new Date(entry.reversed_effective_date))
+                                      : "Tidak Diketahui"}
+                                  </strong>
+                                </span>
+                              )}
+                              {(entry.is_reversed || isReversalEntry) && entry.reversal_reason && (
+                                <span className="text-[11px] text-rose-700/90 mt-0.5 leading-snug break-words">
+                                  Alasan: {entry.reversal_reason}
+                                </span>
+                              )}
                             </div>
                           </td>
 

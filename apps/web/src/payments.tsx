@@ -165,6 +165,12 @@ export function PaymentsPanel({
                             {payment.note}
                           </p>
                         )}
+
+                        {payment.status === "reversed" && payment.reversal_reason && (
+                          <p className="text-xs text-rose-800 bg-rose-50 border border-rose-200/80 px-2.5 py-1.5 rounded-lg break-words">
+                            <span className="font-semibold">Alasan pembalikan:</span> {payment.reversal_reason}
+                          </p>
+                        )}
                       </div>
 
                       {/* Unallocated surplus badge & action */}

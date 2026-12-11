@@ -157,6 +157,10 @@ pub struct LedgerEntry {
     pub allocation_status: Option<String>,
     #[schema(pattern = "^-?[0-9]+$")]
     pub running_balance_idr: String,
+    #[schema(required = true)]
+    pub reversal_reason: Option<String>,
+    #[schema(required = true)]
+    pub reversed_effective_date: Option<NaiveDate>,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -380,6 +384,7 @@ pub struct PaymentDetail {
     pub reference: Option<String>,
     pub note: Option<String>,
     pub status: String,
+    pub reversal_reason: Option<String>,
     pub version: i32,
     pub posted_at: chrono::DateTime<chrono::Utc>,
     pub allocations: Vec<PaymentAllocation>,

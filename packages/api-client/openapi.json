@@ -4737,7 +4737,9 @@
           "remaining_idr",
           "age_days",
           "allocation_status",
-          "running_balance_idr"
+          "running_balance_idr",
+          "reversal_reason",
+          "reversed_effective_date"
         ],
         "properties": {
           "age_days": {
@@ -4803,6 +4805,19 @@
           "remaining_idr": {
             "type": "string",
             "pattern": "^[0-9]+$"
+          },
+          "reversal_reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reversed_effective_date": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
           },
           "running_balance_idr": {
             "type": "string",
@@ -5130,6 +5145,12 @@
             "format": "date"
           },
           "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reversal_reason": {
             "type": [
               "string",
               "null"
