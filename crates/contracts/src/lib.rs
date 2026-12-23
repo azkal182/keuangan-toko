@@ -41,7 +41,7 @@ pub struct PageMeta {
     info(title = "Keuangan Toko API", version = "1"),
     paths(auth::get_me, auth::login, auth::logout,
           customers::list_customers, customers::create_customer, customers::get_customer,
-          customers::update_customer, customers::merge_customer, customers::list_ledger,
+          customers::update_customer, customers::merge_customer, customers::list_ledger, customers::export_ledger_statement,
           sales::create_sale, sales::update_sale, sales::post_sale, sales::get_sale,
           customers::create_payment, customers::customer_payments, customers::payment_detail, customers::apply_credit,
           reports::receivables_aging, reports::receivables_aging_customers,

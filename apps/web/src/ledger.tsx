@@ -47,13 +47,14 @@ export function Ledger({
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const cursor = query.cursors.at(-1);
 
-  const handleExportPdf = async (period: BillPeriod) => {
+  const handleExportPdf = async (kind: "bill" | "statement", period: BillPeriod) => {
     try {
       setIsExporting(true);
       const search = new URLSearchParams();
       if (period.from) search.set("from", period.from);
       if (period.to) search.set("to", period.to);
-      const url = `/api/v1/customers/${id}/ledger/export-pdf${search.toString() ? `?${search.toString()}` : ""}`;
+      const endpoint = kind === "bill" ? "export-pdf" : "statement-pdf";
+      const url = `/api/v1/customers/${id}/ledger/${endpoint}${search.toString() ? `?${search.toString()}` : ""}`;
       const res = await fetch(url, { credentials: "same-origin" });
       if (res.status === 401) {
         notifySessionExpired();
@@ -199,7 +200,6 @@ export function Ledger({
 
       {exportDialogOpen && (
         <BillPeriodDialog
-          currentPeriod={{ from: query.from, to: query.to }}
           isExporting={isExporting}
           onClose={() => setExportDialogOpen(false)}
           onExport={handleExportPdf}

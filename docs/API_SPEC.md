@@ -40,6 +40,7 @@ Setiap request mutasi browser menyertakan `X-CSRF-Token` yang cocok dengan token
 | API-107 | `POST /api/v1/customers/{id}/merge` | `customers:merge` | `target_customer_id`, `reason`, `expected_version`; merge hanya Owner, customer sumber dinonaktifkan, referensi historis dialihkan atomik dan diaudit; tidak menggabungkan ledger event. |
 | API-105 | `GET /api/v1/customers/{id}/ledger` | `ledger:read` | `cursor?`, `limit?`, `from?`, `to?`, `order?` (`asc`/`desc`, default `asc`); entries berurutan, `source_order` tie-breaker, `allocated_idr`, `is_reversed`, summary, balances dan next cursor. |
 | API-108 | `GET /api/v1/customers/{id}/ledger/export-pdf` | `ledger:read` | `from?`, `to?`; menghasilkan dokumen PDF rincian tagihan piutang belum lunas (A4 portrait) berisi kolom No, Tanggal, Uraian Transaksi, Qty, Harga Satuan, Debet (Rp), Kredit (Rp), Saldo Berjalan (Rp) serta ringkasan total dan tanda tangan. |
+| API-109 | `GET /api/v1/customers/{id}/ledger/statement-pdf` | `ledger:read` | `from`, `to` wajib dan inklusif; PDF mutasi berdasarkan tanggal usaha, saldo awal sebelum `from` dan saldo akhir periode. Event tanpa tanggal dikecualikan dan jumlahnya dicantumkan; hasil berdasarkan ledger saat dicetak, bukan snapshot historis. |
 | API-106 | `GET /api/v1/customers/{id}/payments` | `payments:read` | cursor; histori penerimaan dan alokasi. |
 
 ## Penjualan dan pembayaran

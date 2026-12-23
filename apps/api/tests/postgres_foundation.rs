@@ -723,6 +723,48 @@ async fn csrf(app: &Router, token: char) -> String {
 
 async fn customer_slice(pool: PgPool) {
     let app = toko_api::app(pool.clone());
+    for (date, expected, excluded) in [
+        ("2026-01-01", "100.000", "40.000"),
+        ("2026-01-02", "60.000", "170.000"),
+    ] {
+        let response = request(
+            &app,
+            Method::GET,
+            &format!("/api/v1/customers/{CUSTOMER_A}/ledger/statement-pdf?from={date}&to={date}"),
+            Some('c'),
+            None,
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let pdf = String::from_utf8_lossy(&bytes);
+        assert!(pdf.contains(expected));
+        assert!(!pdf.contains(excluded));
+        assert!(pdf.contains("Saldo awal") && pdf.contains("Saldo akhir"));
+    }
+    let invalid = request(
+        &app,
+        Method::GET,
+        &format!(
+            "/api/v1/customers/{CUSTOMER_A}/ledger/statement-pdf?from=2026-02-01&to=2026-01-01"
+        ),
+        Some('c'),
+        None,
+    )
+    .await;
+    assert_eq!(invalid.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    let unknown = request(
+        &app,
+        Method::GET,
+        &format!(
+            "/api/v1/customers/{CUSTOMER_B}/ledger/statement-pdf?from=2026-01-01&to=2026-01-31"
+        ),
+        Some('c'),
+        None,
+    )
+    .await;
+    let bytes = to_bytes(unknown.into_body(), usize::MAX).await.unwrap();
+    assert!(String::from_utf8_lossy(&bytes).contains("1 transaksi tanpa tanggal"));
     let search = request(
         &app,
         Method::GET,

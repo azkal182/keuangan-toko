@@ -22,6 +22,161 @@ pub struct CustomerBillData {
     pub items: Vec<UnpaidBillItem>,
 }
 
+pub struct StatementItem {
+    pub date: NaiveDate,
+    pub description: String,
+    pub debit_idr: i64,
+    pub credit_idr: i64,
+}
+
+pub struct StatementData {
+    pub customer_name: String,
+    pub from: NaiveDate,
+    pub to: NaiveDate,
+    pub opening_idr: i64,
+    pub unknown_count: i64,
+    pub items: Vec<StatementItem>,
+}
+
+pub fn generate_statement_pdf(statement: &StatementData) -> Vec<u8> {
+    fn amount(value: i128) -> String {
+        let digits = value.abs().to_string();
+        let mut result = String::new();
+        if value < 0 {
+            result.push('-');
+        }
+        for (i, c) in digits.chars().enumerate() {
+            if i > 0 && (digits.len() - i).is_multiple_of(3) {
+                result.push('.');
+            }
+            result.push(c);
+        }
+        result
+    }
+    fn text(stream: &mut String, x: f32, y: f32, font: &str, size: f32, value: &str) {
+        stream.push_str(&format!(
+            "BT /{font} {size} Tf 1 0 0 1 {x:.2} {y:.2} Tm ({}) Tj ET\n",
+            sanitize_pdf_text(value)
+        ));
+    }
+    fn right(stream: &mut String, x: f32, y: f32, value: &str) {
+        text(
+            stream,
+            x - helvetica_text_width(value, 8.0, false),
+            y,
+            "F1",
+            8.0,
+            value,
+        );
+    }
+    fn heading(stream: &mut String, s: &StatementData, continuation: bool) -> f32 {
+        text(
+            stream,
+            30.0,
+            805.0,
+            "F2",
+            13.0,
+            "PIUTANG REZA PUTRA - LAPORAN MUTASI",
+        );
+        text(
+            stream,
+            30.0,
+            787.0,
+            "F1",
+            9.0,
+            &format!(
+                "Pelanggan: {}",
+                s.customer_name.chars().take(65).collect::<String>()
+            ),
+        );
+        text(
+            stream,
+            30.0,
+            773.0,
+            "F1",
+            9.0,
+            &format!(
+                "Periode: {} s/d {}{}",
+                s.from.format("%d/%m/%Y"),
+                s.to.format("%d/%m/%Y"),
+                if continuation { " (lanjutan)" } else { "" }
+            ),
+        );
+        if s.unknown_count > 0 {
+            text(
+                stream,
+                30.0,
+                758.0,
+                "F2",
+                8.0,
+                &format!(
+                    "{} transaksi tanpa tanggal tidak termasuk saldo dan mutasi laporan.",
+                    s.unknown_count
+                ),
+            );
+        }
+        text(
+            stream,
+            30.0,
+            746.0,
+            "F1",
+            7.5,
+            "Berdasarkan ledger saat dicetak; transaksi bertanggal lampau dapat mengubah laporan.",
+        );
+        text(stream, 30.0, 733.0, "F2", 8.0, "Tanggal");
+        text(stream, 100.0, 733.0, "F2", 8.0, "Uraian");
+        text(stream, 320.0, 733.0, "F2", 8.0, "Debit (Rp)");
+        text(stream, 405.0, 733.0, "F2", 8.0, "Kredit (Rp)");
+        text(stream, 495.0, 733.0, "F2", 8.0, "Saldo (Rp)");
+        stream.push_str("0.6 w 30 726 m 565 726 l S\n");
+        710.0
+    }
+    let mut pages = Vec::new();
+    let mut stream = String::new();
+    let mut y = heading(&mut stream, statement, false);
+    let mut balance = i128::from(statement.opening_idr);
+    text(&mut stream, 100.0, y, "F2", 8.0, "Saldo awal");
+    right(&mut stream, 565.0, y, &amount(balance));
+    y -= 19.0;
+    for item in &statement.items {
+        if y < 70.0 {
+            pages.push(stream);
+            stream = String::new();
+            y = heading(&mut stream, statement, true);
+        }
+        balance += i128::from(item.debit_idr) - i128::from(item.credit_idr);
+        text(
+            &mut stream,
+            30.0,
+            y,
+            "F1",
+            8.0,
+            &item.date.format("%d/%m/%Y").to_string(),
+        );
+        text(
+            &mut stream,
+            100.0,
+            y,
+            "F1",
+            8.0,
+            &item.description.chars().take(35).collect::<String>(),
+        );
+        right(&mut stream, 385.0, y, &amount(i128::from(item.debit_idr)));
+        right(&mut stream, 475.0, y, &amount(i128::from(item.credit_idr)));
+        right(&mut stream, 565.0, y, &amount(balance));
+        y -= 19.0;
+    }
+    if y < 70.0 {
+        pages.push(stream);
+        stream = String::new();
+        y = heading(&mut stream, statement, true);
+    }
+    text(&mut stream, 100.0, y, "F2", 8.0, "Saldo akhir");
+    right(&mut stream, 565.0, y, &amount(balance));
+    pages.push(stream);
+    assemble_pdf_document(595.28, 841.89, pages)
+}
+
 fn sanitize_pdf_text(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for c in input.chars() {
@@ -795,6 +950,46 @@ fn assemble_pdf_document(page_width: f32, page_height: f32, pages_stream: Vec<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn statement_uses_only_period_events_for_closing_balance() {
+        let statement = StatementData {
+            customer_name: "Contoh".into(),
+            from: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
+            to: NaiveDate::from_ymd_opt(2026, 1, 31).unwrap(),
+            opening_idr: 0,
+            unknown_count: 1,
+            items: vec![StatementItem {
+                date: NaiveDate::from_ymd_opt(2026, 1, 10).unwrap(),
+                description: "Belanja".into(),
+                debit_idr: 100_000,
+                credit_idr: 0,
+            }],
+        };
+        let bytes = generate_statement_pdf(&statement);
+        let pdf = String::from_utf8_lossy(&bytes);
+        assert!(pdf.starts_with("%PDF-1.4"));
+        assert!(pdf.contains("100.000"));
+        assert!(!pdf.contains("60.000"));
+        assert!(pdf.contains("1 transaksi tanpa tanggal"));
+        let february = StatementData {
+            from: NaiveDate::from_ymd_opt(2026, 2, 1).unwrap(),
+            to: NaiveDate::from_ymd_opt(2026, 2, 28).unwrap(),
+            opening_idr: 100_000,
+            items: vec![StatementItem {
+                date: NaiveDate::from_ymd_opt(2026, 2, 15).unwrap(),
+                description: "Pembayaran".into(),
+                debit_idr: 0,
+                credit_idr: 40_000,
+            }],
+            ..statement
+        };
+        let february_pdf = generate_statement_pdf(&february);
+        let february_pdf = String::from_utf8_lossy(&february_pdf);
+        assert!(february_pdf.contains("100.000"));
+        assert!(february_pdf.contains("40.000"));
+        assert!(february_pdf.contains("60.000"));
+    }
 
     #[test]
     fn generates_valid_pdf_structure_and_header() {

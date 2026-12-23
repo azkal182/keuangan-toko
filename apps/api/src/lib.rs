@@ -82,6 +82,10 @@ pub fn app(pool: PgPool) -> Router {
             protected(get(ledger::export_bill_pdf), Permission::LedgerRead),
         )
         .route(
+            "/api/v1/customers/{id}/ledger/statement-pdf",
+            protected(get(ledger::export_statement_pdf), Permission::LedgerRead),
+        )
+        .route(
             "/api/v1/customers/{id}/payments",
             protected(get(payments::customer_list), Permission::PaymentsRead),
         )

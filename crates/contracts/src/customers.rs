@@ -320,6 +320,27 @@ pub fn list_ledger() {}
 
 #[derive(Debug, Deserialize, ToSchema, IntoParams)]
 #[into_params(parameter_in = Query)]
+pub struct LedgerStatementQuery {
+    pub from: NaiveDate,
+    pub to: NaiveDate,
+}
+
+#[utoipa::path(
+    get, path = "/api/v1/customers/{id}/ledger/statement-pdf", security(("session" = [])),
+    params(("id" = Uuid, Path), LedgerStatementQuery),
+    responses(
+        (status = 200, description = "Laporan mutasi PDF", content_type = "application/pdf", body = String),
+        (status = 400, description = "Permintaan tidak valid", body = ApiError),
+        (status = 401, description = "Sesi diperlukan", body = ApiError),
+        (status = 404, description = "Pelanggan tidak ditemukan", body = ApiError),
+        (status = 422, description = "Validasi gagal", body = ApiError),
+        (status = 500, description = "Kegagalan internal", body = ApiError)
+    )
+)]
+pub fn export_ledger_statement() {}
+
+#[derive(Debug, Deserialize, ToSchema, IntoParams)]
+#[into_params(parameter_in = Query)]
 pub struct PaymentsQuery {
     pub cursor: Option<String>,
     #[schema(minimum = 1, maximum = 100, default = 50)]

@@ -250,6 +250,78 @@ struct UnpaidDbRow {
     remaining_idr: i64,
 }
 
+#[derive(serde::Deserialize)]
+pub struct StatementQuery {
+    from: NaiveDate,
+    to: NaiveDate,
+}
+
+#[derive(sqlx::FromRow)]
+struct StatementRow {
+    effective_date: NaiveDate,
+    description: String,
+    debit_idr: i64,
+    credit_idr: i64,
+}
+
+pub async fn export_statement_pdf(
+    State(pool): State<PgPool>,
+    request: RequestId,
+    RouteId(id): RouteId,
+    Params(query): Params<StatementQuery>,
+) -> Result<(HeaderMap, Vec<u8>), Failure> {
+    if query.from > query.to {
+        return Err(request.invalid(
+            "to",
+            "Tanggal akhir harus setelah atau sama dengan tanggal awal",
+        ));
+    }
+    let mut tx = snapshot(&pool, request).await?;
+    let name: Option<String> = sqlx::query_scalar("SELECT name FROM customers WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|_| request.internal())?;
+    let name = name.ok_or_else(|| request.missing_customer())?;
+    let (opening, unknown_count): (i64, i64) = sqlx::query_as(
+        "SELECT coalesce(sum(debit_idr::numeric - credit_idr::numeric) FILTER (WHERE effective_date < $2), 0)::bigint, count(*) FILTER (WHERE effective_date IS NULL) FROM receivable_entries WHERE customer_id = $1",
+    ).bind(id).bind(query.from).fetch_one(&mut *tx).await.map_err(|_| request.internal())?;
+    let rows: Vec<StatementRow> = sqlx::query_as(
+        "SELECT e.effective_date, coalesce(e.description, item.description, s.reference_no, p.note, p.reference, CASE WHEN e.entry_type = 'reversal' THEN 'Pembalikan' WHEN e.credit_idr > 0 THEN 'Pembayaran' ELSE 'Penjualan' END) AS description, e.debit_idr, e.credit_idr
+         FROM receivable_entries e
+         LEFT JOIN credit_sales s ON s.id = e.source_id AND e.entry_type = 'credit_sale' AND s.customer_id = $1
+         LEFT JOIN payments p ON p.id = e.source_id AND e.entry_type IN ('payment','legacy_payment') AND p.customer_id = $1
+         LEFT JOIN LATERAL (SELECT description FROM credit_sale_items WHERE sale_id = s.id ORDER BY ordinal LIMIT 1) item ON s.id IS NOT NULL
+         WHERE e.customer_id = $1 AND e.effective_date >= $2 AND e.effective_date <= $3
+         ORDER BY e.effective_date, e.source_order NULLS LAST, e.created_at, e.id",
+    ).bind(id).bind(query.from).bind(query.to).fetch_all(&mut *tx).await.map_err(|_| request.internal())?;
+    tx.commit().await.map_err(|_| request.internal())?;
+    let items = rows
+        .into_iter()
+        .map(|row| crate::pdf::StatementItem {
+            date: row.effective_date,
+            description: row.description,
+            debit_idr: row.debit_idr,
+            credit_idr: row.credit_idr,
+        })
+        .collect();
+    let data = crate::pdf::StatementData {
+        customer_name: name,
+        from: query.from,
+        to: query.to,
+        opening_idr: opening,
+        unknown_count,
+        items,
+    };
+    let mut headers = HeaderMap::new();
+    headers.insert(header::CONTENT_TYPE, "application/pdf".parse().unwrap());
+    headers.insert(
+        header::CONTENT_DISPOSITION,
+        "inline; filename=\"Laporan-Mutasi.pdf\"".parse().unwrap(),
+    );
+    Ok((headers, crate::pdf::generate_statement_pdf(&data)))
+}
+
 pub async fn export_bill_pdf(
     State(pool): State<PgPool>,
     request: RequestId,

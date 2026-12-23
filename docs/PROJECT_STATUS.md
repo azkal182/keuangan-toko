@@ -6,6 +6,8 @@
 
 ## Ringkasan
 
+- **Pemisahan tagihan dan laporan mutasi web (23 Desember 2026, PH-02/FR-004):** pilihan default mencetak seluruh tagihan belum lunas saat ini; laporan mutasi bulanan/tahunan/rentang kustom memakai API-109, menampilkan saldo awal, mutasi dan saldo akhir berdasarkan tanggal usaha. Transaksi tanpa tanggal dikecualikan dan dihitung pada catatan PDF; laporan menggunakan ledger saat cetak, bukan snapshot historis. `cargo test --workspace --exclude toko-desktop --locked` (11 unit test), `cargo test --locked -p toko-api --features postgres-tests --test postgres_foundation` (PostgreSQL 18 container sementara), Clippy API, `pnpm typecheck`, `pnpm build`, dan `pnpm api:check` berhasil. Uji browser belum dilakukan. Tidak ada migrasi; kontrak OpenAPI diperbarui.
+
 - **Pilihan periode cetak tagihan web (23 Desember 2026, PH-02/FR-004):** dialog PDF menyediakan pilihan mengikuti filter Buku Piutang (default), bulan, tahun, dan rentang tanggal; pilihan cetak tidak mengubah filter tabel. Menggunakan parameter `from`/`to` API-108 yang sudah tersedia, tanpa perubahan kontrak atau migrasi. `pnpm typecheck`, `pnpm build`, dan `git diff --check` berhasil; Node lokal 26.14.0 berbeda dari versi 26.13.1 yang ditetapkan. Pengujian interaksi browser dan integrasi PDF belum dilakukan.
 
 - **Perbaikan Koreksi / Pembalikan Transaksi Web & Backend (PH-07, 11 Desember 2026):**
