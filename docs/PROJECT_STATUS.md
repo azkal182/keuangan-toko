@@ -6,6 +6,8 @@
 
 ## Ringkasan
 
+- **Pilihan periode cetak tagihan web (23 Desember 2026, PH-02/FR-004):** dialog PDF menyediakan pilihan mengikuti filter Buku Piutang (default), bulan, tahun, dan rentang tanggal; pilihan cetak tidak mengubah filter tabel. Menggunakan parameter `from`/`to` API-108 yang sudah tersedia, tanpa perubahan kontrak atau migrasi. `pnpm typecheck`, `pnpm build`, dan `git diff --check` berhasil; Node lokal 26.14.0 berbeda dari versi 26.13.1 yang ditetapkan. Pengujian interaksi browser dan integrasi PDF belum dilakukan.
+
 - **Perbaikan Koreksi / Pembalikan Transaksi Web & Backend (PH-07, 11 Desember 2026):**
   - Backend Buku Piutang (`apps/api/src/ledger.rs`): baris debit yang sudah dibalik (`is_reversed`) serta baris kontra `reversal` kini menghasilkan `allocated_idr = 0`, `remaining_idr = 0`, `age_days = NULL`, dan `allocation_status = NULL` sehingga tidak tampil sebagai tagihan belum lunas.
   - Backend Reversal (`apps/api/src/transactions.rs`): pembalikan `credit_sale` dan `legacy_debit` kini otomatis membalik alokasi aktif (`payment_allocations` dan `legacy_credit_allocations`) dengan audit `reversed_by`/`reversal_reason`, lalu menjalankan `payments::auto_apply_credits` agar pembayaran/deposit yang terbebas langsung terserap FIFO ke debit terbuka lain atau kembali menjadi saldo kredit pelanggan. Pembalikan pembayaran juga memicu `auto_apply_credits` bila ada saldo kredit lain.

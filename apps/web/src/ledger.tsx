@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "./components/ui/card";
 import { MoneyDisplay } from "./components/money-display";
 import { ReverseTransactionAction } from "./corrections";
 import { formatRupiah, formatAccountingRupiah, formatQuantity } from "./money";
+import { BillPeriodDialog, type BillPeriod } from "./components/bill-period-dialog";
 
 const businessDate = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
@@ -43,14 +44,15 @@ export function Ledger({
   const [query, setQuery] = useState<{ from?: string; to?: string; cursors: string[] }>({ cursors: [] });
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [isExporting, setIsExporting] = useState(false);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
   const cursor = query.cursors.at(-1);
 
-  const handleExportPdf = async () => {
+  const handleExportPdf = async (period: BillPeriod) => {
     try {
       setIsExporting(true);
       const search = new URLSearchParams();
-      if (query.from) search.set("from", query.from);
-      if (query.to) search.set("to", query.to);
+      if (period.from) search.set("from", period.from);
+      if (period.to) search.set("to", period.to);
       const url = `/api/v1/customers/${id}/ledger/export-pdf${search.toString() ? `?${search.toString()}` : ""}`;
       const res = await fetch(url, { credentials: "same-origin" });
       if (res.status === 401) {
@@ -67,6 +69,7 @@ export function Ledger({
         if (match && match[1]) filename = match[1];
       }
       const blob = await res.blob();
+      setExportDialogOpen(false);
       const isIOS =
         /iPad|iPhone|iPod/.test(navigator.userAgent) ||
         (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -179,7 +182,7 @@ export function Ledger({
               variant="outline"
               size="sm"
               disabled={isExporting}
-              onClick={handleExportPdf}
+              onClick={() => setExportDialogOpen(true)}
               title="Cetak atau unduh dokumen rincian tagihan piutang belum lunas dalam format PDF"
               className="h-8 text-xs gap-1.5 border-emerald-600/30 text-emerald-800 hover:bg-emerald-50 hover:text-emerald-900 font-medium"
             >
@@ -193,6 +196,15 @@ export function Ledger({
           </form>
         </div>
       </CardHeader>
+
+      {exportDialogOpen && (
+        <BillPeriodDialog
+          currentPeriod={{ from: query.from, to: query.to }}
+          isExporting={isExporting}
+          onClose={() => setExportDialogOpen(false)}
+          onExport={handleExportPdf}
+        />
+      )}
 
       <CardContent className="p-0">
         {state.status === "loading" && (

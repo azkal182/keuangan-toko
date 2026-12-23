@@ -32,6 +32,8 @@ Operator mencatat nominal >0, tanggal terima, method `cash`/`bank_transfer`, ref
 
 Ledger per customer menampilkan tanggal usaha, source/reference, description, quantity, unit price, debit, credit, status alokasi (Lunas/Belum), sisa nominal, umur piutang hari, dan saldo berjalan. Tersedia opsi toggle pengurutan server-side `Terbaru di Atas` dan `Terlama di Atas` dengan tie-breaker `source_order` yang mempertahankan urutan asli transaksi pada tanggal yang sama. Saldo berjalan negatif diformat dalam tanda kurung akuntansi `(Rp ...)` warna merah. Transaksi penjualan kredit multi-item dapat dicatat langsung melalui dialog instan tanpa langkah faktur terpisah. Nilai dari API menjadi source of truth; saldo dihitung dari event posted, customer credit terpisah.
 
+Cetak tagihan PDF pada web membuka dialog pilihan periode: default mengikuti filter Buku Piutang yang telah diterapkan, atau pengguna memilih satu bulan, satu tahun, atau rentang tanggal lengkap. Pilihan periode cetak tidak mengubah filter tabel. PDF hanya berisi debit yang masih memiliki sisa pada tanggal transaksi dalam periode tersebut; batas tanggal bersifat inklusif. Tanpa filter aktif, pilihan default mencakup semua tanggal.
+
 - **AC-007:** total posisi piutang dapat direkonsiliasi dari ledger; kolom H Excel tidak dipakai sebagai saldo final.
 - **AC-008:** query/customer boundary mencegah transaksi A muncul di B.
 - **Permission:** `ledger:read`; semua role boleh read sesuai matrix.
