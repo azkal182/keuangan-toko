@@ -31,6 +31,9 @@ pub struct StatementItem {
 
 pub struct StatementData {
     pub customer_name: String,
+    pub customer_code: Option<String>,
+    pub customer_address: Option<String>,
+    pub printed_at: DateTime<Utc>,
     pub from: NaiveDate,
     pub to: NaiveDate,
     pub opening_idr: i64,
@@ -39,6 +42,11 @@ pub struct StatementData {
 }
 
 pub fn generate_statement_pdf(statement: &StatementData) -> Vec<u8> {
+    const LEFT: f32 = 28.0;
+    const RIGHT: f32 = 567.0;
+    const COLUMNS: [f32; 7] = [28.0, 48.0, 104.0, 301.0, 383.0, 465.0, 567.0];
+    const ROW: f32 = 18.0;
+
     fn amount(value: i128) -> String {
         let digits = value.abs().to_string();
         let mut result = String::new();
@@ -53,126 +61,382 @@ pub fn generate_statement_pdf(statement: &StatementData) -> Vec<u8> {
         }
         result
     }
-    fn text(stream: &mut String, x: f32, y: f32, font: &str, size: f32, value: &str) {
+    fn clipped(value: &str, max_width: f32, size: f32, bold: bool) -> String {
+        let cleaned: String = value
+            .chars()
+            .map(|c| {
+                if c.is_ascii() && !c.is_ascii_control() {
+                    c
+                } else {
+                    ' '
+                }
+            })
+            .collect();
+        if helvetica_text_width(&cleaned, size, bold) <= max_width {
+            return cleaned;
+        }
+        let mut result = String::new();
+        for c in cleaned.chars() {
+            if helvetica_text_width(&format!("{result}{c}..."), size, bold) > max_width {
+                break;
+            }
+            result.push(c);
+        }
+        result.push_str("...");
+        result
+    }
+    fn text(stream: &mut String, x: f32, y: f32, bold: bool, size: f32, value: &str) {
+        let font = if bold { "F2" } else { "F1" };
         stream.push_str(&format!(
             "BT /{font} {size} Tf 1 0 0 1 {x:.2} {y:.2} Tm ({}) Tj ET\n",
             sanitize_pdf_text(value)
         ));
     }
-    fn right(stream: &mut String, x: f32, y: f32, value: &str) {
+    fn right(stream: &mut String, x: f32, y: f32, bold: bool, value: &str) {
         text(
             stream,
-            x - helvetica_text_width(value, 8.0, false),
+            x - helvetica_text_width(value, 8.0, bold),
             y,
-            "F1",
+            bold,
             8.0,
             value,
         );
     }
-    fn heading(stream: &mut String, s: &StatementData, continuation: bool) -> f32 {
-        text(
-            stream,
-            30.0,
-            805.0,
-            "F2",
-            13.0,
-            "PIUTANG REZA PUTRA - LAPORAN MUTASI",
-        );
-        text(
-            stream,
-            30.0,
-            787.0,
-            "F1",
-            9.0,
-            &format!(
-                "Pelanggan: {}",
-                s.customer_name.chars().take(65).collect::<String>()
-            ),
-        );
-        text(
-            stream,
-            30.0,
-            773.0,
-            "F1",
-            9.0,
-            &format!(
-                "Periode: {} s/d {}{}",
-                s.from.format("%d/%m/%Y"),
-                s.to.format("%d/%m/%Y"),
-                if continuation { " (lanjutan)" } else { "" }
-            ),
-        );
-        if s.unknown_count > 0 {
-            text(
-                stream,
-                30.0,
-                758.0,
-                "F2",
-                8.0,
-                &format!(
-                    "{} transaksi tanpa tanggal tidak termasuk saldo dan mutasi laporan.",
-                    s.unknown_count
-                ),
-            );
+    fn table_header(stream: &mut String, y: &mut f32) {
+        *y -= 20.0;
+        stream.push_str(&format!(
+            "0.12 0.18 0.25 rg 0.12 0.18 0.25 RG 0.5 w {LEFT:.2} {:.2} {:.2} 20 re B\n",
+            *y,
+            RIGHT - LEFT
+        ));
+        stream.push_str("1 1 1 rg\n");
+        for (i, label) in [
+            "No",
+            "Tanggal",
+            "Uraian Transaksi",
+            "Debet (Rp)",
+            "Kredit (Rp)",
+            "Saldo (Rp)",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let x = (COLUMNS[i] + COLUMNS[i + 1] - helvetica_text_width(label, 8.5, true)) / 2.0;
+            text(stream, x, *y + 6.0, true, 8.5, label);
         }
+    }
+    fn first_header(stream: &mut String, s: &StatementData) -> f32 {
+        stream.push_str("0.05 0.1 0.2 rg\n");
+        text(stream, LEFT, 800.0, true, 15.0, "PIUTANG REZA PUTRA");
+        stream.push_str("0.35 0.4 0.45 rg\n");
         text(
             stream,
-            30.0,
-            746.0,
-            "F1",
-            7.5,
-            "Berdasarkan ledger saat dicetak; transaksi bertanggal lampau dapat mengubah laporan.",
+            LEFT,
+            786.0,
+            false,
+            9.0,
+            "Sistem Pencatatan Pembukuan & Piutang Pelanggan",
         );
-        text(stream, 30.0, 733.0, "F2", 8.0, "Tanggal");
-        text(stream, 100.0, 733.0, "F2", 8.0, "Uraian");
-        text(stream, 320.0, 733.0, "F2", 8.0, "Debit (Rp)");
-        text(stream, 405.0, 733.0, "F2", 8.0, "Kredit (Rp)");
-        text(stream, 495.0, 733.0, "F2", 8.0, "Saldo (Rp)");
-        stream.push_str("0.6 w 30 726 m 565 726 l S\n");
-        710.0
+        stream.push_str(&format!(
+            "0.8 0.85 0.9 RG 1.5 w {LEFT:.2} 772 m {RIGHT:.2} 772 l S\n0.08 0.35 0.25 rg\n"
+        ));
+        text(
+            stream,
+            LEFT,
+            754.0,
+            true,
+            13.0,
+            "LAPORAN MUTASI BUKU PIUTANG",
+        );
+        stream.push_str(&format!(
+            "0.96 0.98 1.0 rg 0.82 0.88 0.95 RG 0.75 w {LEFT:.2} 678 539 62 re B\n0.1 0.15 0.2 rg\n"
+        ));
+        text(
+            stream,
+            LEFT + 8.0,
+            724.0,
+            true,
+            9.5,
+            &format!(
+                "Pelanggan : {}",
+                clipped(&s.customer_name, 235.0, 9.5, true)
+            ),
+        );
+        text(
+            stream,
+            LEFT + 8.0,
+            710.0,
+            false,
+            8.5,
+            &format!(
+                "Kode : {}",
+                clipped(s.customer_code.as_deref().unwrap_or("-"), 225.0, 8.5, false)
+            ),
+        );
+        text(
+            stream,
+            LEFT + 8.0,
+            696.0,
+            false,
+            8.5,
+            &format!(
+                "Alamat : {}",
+                clipped(
+                    s.customer_address.as_deref().unwrap_or("-"),
+                    225.0,
+                    8.5,
+                    false
+                )
+            ),
+        );
+        text(
+            stream,
+            LEFT + 300.0,
+            724.0,
+            false,
+            8.5,
+            &format!(
+                "Tanggal Cetak : {} WIB",
+                (s.printed_at + chrono::Duration::hours(7)).format("%d/%m/%Y %H:%M")
+            ),
+        );
+        text(
+            stream,
+            LEFT + 300.0,
+            710.0,
+            true,
+            8.5,
+            &format!(
+                "Periode : {} s/d {}",
+                s.from.format("%d/%m/%Y"),
+                s.to.format("%d/%m/%Y")
+            ),
+        );
+        let mut y = 666.0;
+        table_header(stream, &mut y);
+        y
+    }
+    fn continuation(stream: &mut String, s: &StatementData) -> f32 {
+        stream.push_str("0.3 0.35 0.4 rg\n");
+        text(
+            stream,
+            LEFT,
+            800.0,
+            true,
+            9.0,
+            &format!(
+                "PIUTANG REZA PUTRA - LAPORAN MUTASI {} (Lanjutan)",
+                clipped(&s.customer_name, 260.0, 9.0, true)
+            ),
+        );
+        let mut y = 792.0;
+        table_header(stream, &mut y);
+        y
+    }
+    fn band(stream: &mut String, y: f32, height: f32) {
+        stream.push_str(&format!("0.9 0.93 0.96 rg 0.7 0.75 0.8 RG 0.8 w {LEFT:.2} {y:.2} {:.2} {height:.2} re B\n0.05 0.1 0.15 rg\n", RIGHT - LEFT));
     }
     let mut pages = Vec::new();
     let mut stream = String::new();
-    let mut y = heading(&mut stream, statement, false);
+    let mut y = first_header(&mut stream, statement);
     let mut balance = i128::from(statement.opening_idr);
-    text(&mut stream, 100.0, y, "F2", 8.0, "Saldo awal");
-    right(&mut stream, 565.0, y, &amount(balance));
-    y -= 19.0;
-    for item in &statement.items {
-        if y < 70.0 {
-            pages.push(stream);
-            stream = String::new();
-            y = heading(&mut stream, statement, true);
-        }
-        balance += i128::from(item.debit_idr) - i128::from(item.credit_idr);
+    let mut total_debit = 0_i128;
+    let mut total_credit = 0_i128;
+    y -= ROW;
+    band(&mut stream, y, ROW);
+    text(
+        &mut stream,
+        COLUMNS[2] + 4.0,
+        y + 5.0,
+        true,
+        8.0,
+        "Saldo awal",
+    );
+    right(&mut stream, RIGHT - 6.0, y + 5.0, true, &amount(balance));
+    if statement.items.is_empty() {
+        y -= ROW;
+        stream.push_str("0.35 0.4 0.45 rg\n");
         text(
             &mut stream,
-            30.0,
-            y,
-            "F1",
+            COLUMNS[2] + 4.0,
+            y + 5.0,
+            false,
+            8.0,
+            "Tidak ada transaksi dalam periode ini.",
+        );
+    }
+    for (index, item) in statement.items.iter().enumerate() {
+        if y - ROW < 70.0 {
+            pages.push(stream);
+            stream = String::new();
+            y = continuation(&mut stream, statement);
+        }
+        y -= ROW;
+        total_debit += i128::from(item.debit_idr);
+        total_credit += i128::from(item.credit_idr);
+        balance += i128::from(item.debit_idr) - i128::from(item.credit_idr);
+        if index % 2 == 1 {
+            stream.push_str(&format!(
+                "0.96 0.97 0.98 rg {LEFT:.2} {y:.2} {:.2} {ROW:.2} re f\n",
+                RIGHT - LEFT
+            ));
+        }
+        stream.push_str(&format!(
+            "0.88 0.9 0.92 RG 0.4 w {LEFT:.2} {y:.2} m {RIGHT:.2} {y:.2} l S\n0.1 0.15 0.2 rg\n"
+        ));
+        text(
+            &mut stream,
+            COLUMNS[0] + 4.0,
+            y + 5.0,
+            false,
+            8.0,
+            &(index + 1).to_string(),
+        );
+        text(
+            &mut stream,
+            COLUMNS[1] + 3.0,
+            y + 5.0,
+            false,
             8.0,
             &item.date.format("%d/%m/%Y").to_string(),
         );
         text(
             &mut stream,
-            100.0,
-            y,
-            "F1",
+            COLUMNS[2] + 4.0,
+            y + 5.0,
+            false,
             8.0,
-            &item.description.chars().take(35).collect::<String>(),
+            &clipped(&item.description, COLUMNS[3] - COLUMNS[2] - 8.0, 8.0, false),
         );
-        right(&mut stream, 385.0, y, &amount(i128::from(item.debit_idr)));
-        right(&mut stream, 475.0, y, &amount(i128::from(item.credit_idr)));
-        right(&mut stream, 565.0, y, &amount(balance));
-        y -= 19.0;
+        right(
+            &mut stream,
+            COLUMNS[4] - 5.0,
+            y + 5.0,
+            false,
+            &amount(i128::from(item.debit_idr)),
+        );
+        right(
+            &mut stream,
+            COLUMNS[5] - 5.0,
+            y + 5.0,
+            false,
+            &amount(i128::from(item.credit_idr)),
+        );
+        stream.push_str("0.75 0.1 0.1 rg\n");
+        right(&mut stream, RIGHT - 6.0, y + 5.0, true, &amount(balance));
     }
-    if y < 70.0 {
+    if y - ROW < 70.0 {
         pages.push(stream);
         stream = String::new();
-        y = heading(&mut stream, statement, true);
+        y = continuation(&mut stream, statement);
     }
-    text(&mut stream, 100.0, y, "F2", 8.0, "Saldo akhir");
-    right(&mut stream, 565.0, y, &amount(balance));
+    y -= ROW;
+    band(&mut stream, y, ROW);
+    text(
+        &mut stream,
+        LEFT + 6.0,
+        y + 5.0,
+        true,
+        8.0,
+        "TOTAL MUTASI / Saldo akhir",
+    );
+    right(
+        &mut stream,
+        COLUMNS[4] - 5.0,
+        y + 5.0,
+        true,
+        &amount(total_debit),
+    );
+    right(
+        &mut stream,
+        COLUMNS[5] - 5.0,
+        y + 5.0,
+        true,
+        &amount(total_credit),
+    );
+    stream.push_str("0.8 0.05 0.05 rg\n");
+    right(&mut stream, RIGHT - 6.0, y + 5.0, true, &amount(balance));
+    if y - 130.0 < 70.0 {
+        pages.push(stream);
+        stream = String::new();
+        y = 800.0;
+    }
+    y -= 45.0;
+    stream.push_str(&format!(
+        "0.97 0.98 1.0 rg 0.75 0.82 0.92 RG 0.8 w {LEFT:.2} {y:.2} 320 38 re B\n0.1 0.2 0.3 rg\n"
+    ));
+    text(
+        &mut stream,
+        LEFT + 10.0,
+        y + 22.0,
+        false,
+        8.5,
+        "Saldo akhir periode:",
+    );
+    stream.push_str("0.8 0.1 0.1 rg\n");
+    text(
+        &mut stream,
+        LEFT + 10.0,
+        y + 8.0,
+        true,
+        12.0,
+        &format!("Rp {}", amount(balance)),
+    );
+    stream.push_str("0.1 0.15 0.2 rg\n");
+    text(
+        &mut stream,
+        LEFT + 40.0,
+        y - 20.0,
+        false,
+        8.5,
+        "Penerima / Pelanggan,",
+    );
+    text(
+        &mut stream,
+        LEFT + 20.0,
+        y - 65.0,
+        false,
+        8.5,
+        "( ......................................... )",
+    );
+    text(
+        &mut stream,
+        LEFT + 360.0,
+        y - 20.0,
+        false,
+        8.5,
+        "Hormat Kami, Kasir / Toko",
+    );
+    text(
+        &mut stream,
+        LEFT + 340.0,
+        y - 65.0,
+        false,
+        8.5,
+        "( ......................................... )",
+    );
+    stream.push_str("0.45 0.5 0.55 rg\n");
+    text(
+        &mut stream,
+        LEFT,
+        y - 85.0,
+        false,
+        7.5,
+        "Laporan berdasarkan ledger saat dicetak; transaksi bertanggal lampau dapat mengubah hasil.",
+    );
+    if statement.unknown_count > 0 {
+        text(
+            &mut stream,
+            LEFT,
+            y - 97.0,
+            true,
+            7.5,
+            &format!(
+                "{} transaksi tanpa tanggal tidak termasuk saldo dan mutasi laporan.",
+                statement.unknown_count
+            ),
+        );
+    }
     pages.push(stream);
     assemble_pdf_document(595.28, 841.89, pages)
 }
@@ -955,6 +1219,9 @@ mod tests {
     fn statement_uses_only_period_events_for_closing_balance() {
         let statement = StatementData {
             customer_name: "Contoh".into(),
+            customer_code: None,
+            customer_address: None,
+            printed_at: Utc::now(),
             from: NaiveDate::from_ymd_opt(2026, 1, 1).unwrap(),
             to: NaiveDate::from_ymd_opt(2026, 1, 31).unwrap(),
             opening_idr: 0,
@@ -989,6 +1256,36 @@ mod tests {
         assert!(february_pdf.contains("100.000"));
         assert!(february_pdf.contains("40.000"));
         assert!(february_pdf.contains("60.000"));
+    }
+
+    #[test]
+    fn statement_repeats_table_on_multiple_pages_and_keeps_totals() {
+        let date = NaiveDate::from_ymd_opt(2026, 1, 10).unwrap();
+        let statement = StatementData {
+            customer_name: "Contoh".into(),
+            customer_code: Some("P123".into()),
+            customer_address: Some("Alamat Contoh".into()),
+            printed_at: Utc::now(),
+            from: date,
+            to: date,
+            opening_idr: 5_000,
+            unknown_count: 0,
+            items: (0..90)
+                .map(|_| StatementItem {
+                    date,
+                    description: "Barang".into(),
+                    debit_idr: 1_000,
+                    credit_idr: 0,
+                })
+                .collect(),
+        };
+        let bytes = generate_statement_pdf(&statement);
+        let pdf = String::from_utf8_lossy(&bytes);
+        assert!(pdf.contains("P123") && pdf.contains("Alamat Contoh"));
+        assert!(pdf.contains("Lanjutan"));
+        assert!(pdf.contains("90.000") && pdf.contains("95.000"));
+        assert!(pdf.contains("Halaman 1 dari 3"));
+        assert!(pdf.contains("Halaman 3 dari 3"));
     }
 
     #[test]

@@ -277,12 +277,13 @@ pub async fn export_statement_pdf(
         ));
     }
     let mut tx = snapshot(&pool, request).await?;
-    let name: Option<String> = sqlx::query_scalar("SELECT name FROM customers WHERE id = $1")
-        .bind(id)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(|_| request.internal())?;
-    let name = name.ok_or_else(|| request.missing_customer())?;
+    let customer: Option<(String, Option<String>, Option<String>)> =
+        sqlx::query_as("SELECT name, code, address FROM customers WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|_| request.internal())?;
+    let (name, code, address) = customer.ok_or_else(|| request.missing_customer())?;
     let (opening, unknown_count): (i64, i64) = sqlx::query_as(
         "SELECT coalesce(sum(debit_idr::numeric - credit_idr::numeric) FILTER (WHERE effective_date < $2), 0)::bigint, count(*) FILTER (WHERE effective_date IS NULL) FROM receivable_entries WHERE customer_id = $1",
     ).bind(id).bind(query.from).fetch_one(&mut *tx).await.map_err(|_| request.internal())?;
@@ -307,6 +308,9 @@ pub async fn export_statement_pdf(
         .collect();
     let data = crate::pdf::StatementData {
         customer_name: name,
+        customer_code: code,
+        customer_address: address,
+        printed_at: Utc::now(),
         from: query.from,
         to: query.to,
         opening_idr: opening,
